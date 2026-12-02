@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
+import { recognizeClosedShape } from '../../utils/shapeRecognition';
+import { hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 interface StickyPattern {
   id: string;
@@ -37,8 +39,72 @@ export const NotePanel: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NoteStroke | null>(null);
+  const [selectedStrokeIdx, setSelectedStrokeIdx] = React.useState<number | null>(null);
+  const [hoveredStrokeIdx, setHoveredStrokeIdx] = React.useState<number | null>(null);
+  const [blinkOn, setBlinkOn] = React.useState(true);
+  const [shiftHeld, setShiftHeld] = React.useState(false);
+  const [ctrlHeld, setCtrlHeld] = React.useState(false);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const strokesRef = useRef(strokes);
+  useEffect(() => {
+    strokesRef.current = strokes;
+  }, [strokes]);
+  const strokeTransformRef = useRef<{
+    mode: 'move' | 'resize';
+    idx: number;
+    startX: number;
+    startY: number;
+    origPoints: { x: number; y: number }[];
+    origBox: { minX: number; minY: number; width: number; height: number };
+  } | null>(null);
+
+  const activeHoveredIdx = shiftHeld || ctrlHeld ? hoveredStrokeIdx : null;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const nextShift = e.shiftKey;
+      const nextCtrl = e.ctrlKey || e.metaKey;
+      setShiftHeld(nextShift);
+      setCtrlHeld(nextCtrl);
+      if (!nextShift && !nextCtrl) {
+        setHoveredStrokeIdx(null);
+        setBlinkOn(true);
+      } else if (lastPointerRef.current) {
+        const hit = hitTestStrokes(
+          strokesRef.current.map((s) => s.points),
+          lastPointerRef.current,
+          16
+        );
+        setHoveredStrokeIdx(hit === -1 ? null : hit);
+      }
+    };
+    const onBlur = () => {
+      setShiftHeld(false);
+      setCtrlHeld(false);
+      setHoveredStrokeIdx(null);
+      setBlinkOn(true);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  // Continuous blinking while hovering a line or polygon in Shift / Ctrl mode
+  useEffect(() => {
+    if (activeHoveredIdx === null) return;
+    const timer = window.setInterval(() => {
+      setBlinkOn((prev) => !prev);
+    }, 220);
+    return () => window.clearInterval(timer);
+  }, [activeHoveredIdx]);
 
   // Dragging state for sticky notes
+  const [draggingStickyId, setDraggingStickyId] = React.useState<string | null>(null);
   const dragRef = useRef<{
     id: string;
     startX: number;
@@ -81,28 +147,127 @@ export const NotePanel: React.FC = () => {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    for (const s of strokes) {
+    for (let idx = 0; idx < strokes.length; idx++) {
+      const s = strokes[idx];
       if (s.points.length < 2) continue;
+      const isHoveredBlinking = activeHoveredIdx === idx;
+      const baseWidth = s.isHighlighter ? s.width * 3 : s.width;
+      const baseAlpha = s.isHighlighter ? 0.35 : 1;
+
       ctx.save();
       ctx.beginPath();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = s.isHighlighter ? s.width * 3 : s.width;
-      ctx.globalAlpha = s.isHighlighter ? 0.35 : 1;
-
       ctx.moveTo(s.points[0].x, s.points[0].y);
       for (let i = 1; i < s.points.length; i++) {
         ctx.lineTo(s.points[i].x, s.points[i].y);
       }
-      ctx.stroke();
+
+      if (isHoveredBlinking) {
+        const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
+        if (blinkOn) {
+          if (isClosedPolygon(s.points)) {
+            ctx.fillStyle = ctrlHeld
+              ? 'rgba(239, 68, 68, 0.18)'
+              : 'rgba(37, 99, 235, 0.16)';
+            ctx.fill();
+          }
+          ctx.shadowColor = flashColor;
+          ctx.shadowBlur = 12;
+          ctx.strokeStyle = flashColor;
+          ctx.lineWidth = baseWidth + 3;
+          ctx.globalAlpha = 1;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = baseWidth;
+          ctx.globalAlpha = 0.15;
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = baseWidth;
+        ctx.globalAlpha = baseAlpha;
+        ctx.stroke();
+      }
       ctx.restore();
+    }
+
+    // Draw center handles for all strokes & selection bounding box when Shift is held
+    if (shiftHeld) {
+      for (let idx = 0; idx < strokes.length; idx++) {
+        const pts = strokes[idx].points;
+        if (pts.length === 0) continue;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const isSelected = idx === selectedStrokeIdx;
+
+        ctx.save();
+        if (isSelected) {
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#2563eb';
+          ctx.fillRect(maxX + 2, maxY + 2, 10, 10);
+        }
+
+        // Center point handle
+        ctx.beginPath();
+        ctx.arc(cx, cy, isSelected ? 7 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#2563eb' : '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#2563eb';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Draw red X delete button at center of all strokes when Ctrl/Cmd is held
+    if (ctrlHeld) {
+      for (let idx = 0; idx < strokes.length; idx++) {
+        const pts = strokes[idx].points;
+        if (pts.length === 0) continue;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cx - 3.5, cy - 3.5);
+        ctx.lineTo(cx + 3.5, cy + 3.5);
+        ctx.moveTo(cx + 3.5, cy - 3.5);
+        ctx.lineTo(cx - 3.5, cy + 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   };
 
   useEffect(() => {
     redraw();
-  }, [strokes]);
+  }, [strokes, shiftHeld, ctrlHeld, selectedStrokeIdx, activeHoveredIdx, blinkOn]);
 
   const getPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -113,10 +278,81 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pt = getPoint(e);
+    const isCtrlEraser = e.ctrlKey || e.metaKey;
+
+    // Shift held: Move or Resize strokes
+    if (e.shiftKey) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      // Check resize handle of currently selected stroke
+      if (selectedStrokeIdx !== null && strokes[selectedStrokeIdx]) {
+        const pts = strokes[selectedStrokeIdx].points;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        if (Math.abs(pt.x - (maxX + 7)) < 14 && Math.abs(pt.y - (maxY + 7)) < 14) {
+          strokeTransformRef.current = {
+            mode: 'resize',
+            idx: selectedStrokeIdx,
+            startX: pt.x,
+            startY: pt.y,
+            origPoints: pts.map((p) => ({ ...p })),
+            origBox: { minX, minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) },
+          };
+          return;
+        }
+      }
+
+      // Hit-test center handle -> line/polygon edge -> polygon interior
+      const hitIdx = hitTestStrokes(
+        strokes.map((s) => s.points),
+        pt,
+        16
+      );
+      if (hitIdx !== -1) {
+        setSelectedStrokeIdx(hitIdx);
+        const pts = strokes[hitIdx].points;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        strokeTransformRef.current = {
+          mode: 'move',
+          idx: hitIdx,
+          startX: pt.x,
+          startY: pt.y,
+          origPoints: pts.map((p) => ({ ...p })),
+          origBox: { minX, minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) },
+        };
+      } else {
+        setSelectedStrokeIdx(null);
+      }
+      return;
+    }
+
+    if (isCtrlEraser) {
+      const hitIdx = hitTestStrokes(
+        strokes.map((s) => s.points),
+        pt,
+        16
+      );
+      if (hitIdx !== -1) {
+        setStrokes((prev) => prev.filter((_, i) => i !== hitIdx));
+        setHoveredStrokeIdx(null);
+        setSelectedStrokeIdx((prev) => (prev === hitIdx ? null : prev));
+      }
+      return;
+    }
+
     if (tool === 'select') return;
     e.currentTarget.setPointerCapture(e.pointerId);
-
-    const pt = getPoint(e);
 
     if (tool === 'eraser') {
       setStrokes((prev) =>
@@ -143,10 +379,54 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
     const pt = getPoint(e);
+    lastPointerRef.current = pt;
 
-    if (tool === 'eraser') {
+    if (strokeTransformRef.current) {
+      const { mode, idx, startX, startY, origPoints, origBox } = strokeTransformRef.current;
+      const dx = pt.x - startX;
+      const dy = pt.y - startY;
+      setStrokes((prev) =>
+        prev.map((s, i) => {
+          if (i !== idx) return s;
+          if (mode === 'move') {
+            return { ...s, points: origPoints.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
+          } else {
+            const sx = Math.max(0.2, (origBox.width + dx) / origBox.width);
+            const sy = Math.max(0.2, (origBox.height + dy) / origBox.height);
+            return {
+              ...s,
+              points: origPoints.map((p) => ({
+                x: origBox.minX + (p.x - origBox.minX) * sx,
+                y: origBox.minY + (p.y - origBox.minY) * sy,
+              })),
+            };
+          }
+        })
+      );
+      return;
+    }
+
+    if (!isDrawingRef.current) {
+      if (e.shiftKey || e.ctrlKey || e.metaKey || shiftHeld || ctrlHeld) {
+        const hit = hitTestStrokes(
+          strokes.map((s) => s.points),
+          pt,
+          16
+        );
+        const nextHovered = hit === -1 ? null : hit;
+        if (nextHovered !== hoveredStrokeIdx) {
+          setHoveredStrokeIdx(nextHovered);
+          setBlinkOn(true);
+        }
+      } else if (hoveredStrokeIdx !== null) {
+        setHoveredStrokeIdx(null);
+      }
+      return;
+    }
+    const isCtrlEraser = e.ctrlKey || e.metaKey;
+
+    if (tool === 'eraser' || isCtrlEraser) {
       setStrokes((prev) =>
         prev.filter(
           (s) =>
@@ -164,6 +444,17 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerUp = () => {
+    if (strokeTransformRef.current) {
+      strokeTransformRef.current = null;
+      return;
+    }
+    if (isDrawingRef.current && currentStrokeRef.current && tool !== 'eraser') {
+      const snapped = recognizeClosedShape(currentStrokeRef.current.points);
+      if (snapped) {
+        const updated = { ...currentStrokeRef.current, points: snapped };
+        setStrokes((prev) => [...prev.slice(0, -1), updated]);
+      }
+    }
     isDrawingRef.current = false;
     currentStrokeRef.current = null;
   };
@@ -190,6 +481,7 @@ export const NotePanel: React.FC = () => {
   ) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
+    setDraggingStickyId(sticky.id);
     dragRef.current = {
       id: sticky.id,
       startX: e.clientX,
@@ -213,6 +505,7 @@ export const NotePanel: React.FC = () => {
 
   const handleStickyDragEnd = () => {
     dragRef.current = null;
+    setDraggingStickyId(null);
   };
 
   const handleStickyResizeStart = (
@@ -263,8 +556,157 @@ export const NotePanel: React.FC = () => {
     ctx.fillStyle = bg === 'chalkboard' ? '#14532d' : '#ffffff';
     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
 
+    const drawRoundedRect = (
+      c: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      r: number
+    ) => {
+      const radius = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.arcTo(x + w, y, x + w, y + h, radius);
+      c.arcTo(x + w, y + h, x, y + h, radius);
+      c.arcTo(x, y + h, x, y, radius);
+      c.arcTo(x, y, x + w, y, radius);
+      c.closePath();
+    };
+
+    const wrapStickyLines = (
+      c: CanvasRenderingContext2D,
+      text: string,
+      maxWidth: number
+    ): string[] => {
+      const lines: string[] = [];
+      const paragraphs = text.split('\n');
+
+      for (const paragraph of paragraphs) {
+        if (paragraph === '') {
+          lines.push('');
+          continue;
+        }
+        const words = paragraph.split(/(\s+)/);
+        let currentLine = '';
+
+        for (const token of words) {
+          if (!token) continue;
+          const testLine = currentLine + token;
+          if (c.measureText(testLine).width <= maxWidth) {
+            currentLine = testLine;
+          } else if (currentLine === '') {
+            // Token đơn lẻ dài hơn maxWidth -> ngắt theo ký tự
+            let chunk = '';
+            for (const ch of token) {
+              if (c.measureText(chunk + ch).width <= maxWidth || chunk === '') {
+                chunk += ch;
+              } else {
+                lines.push(chunk);
+                chunk = ch;
+              }
+            }
+            currentLine = chunk;
+          } else {
+            lines.push(currentLine.trimEnd());
+            const trimmed = token.trimStart();
+            if (trimmed === '') {
+              currentLine = '';
+            } else if (c.measureText(trimmed).width <= maxWidth) {
+              currentLine = trimmed;
+            } else {
+              let chunk = '';
+              for (const ch of trimmed) {
+                if (c.measureText(chunk + ch).width <= maxWidth || chunk === '') {
+                  chunk += ch;
+                } else {
+                  lines.push(chunk);
+                  chunk = ch;
+                }
+              }
+              currentLine = chunk;
+            }
+          }
+        }
+        lines.push(currentLine);
+      }
+
+      return lines;
+    };
+
+    const drawStickies = () => {
+      const fontFamily =
+        window.getComputedStyle(document.body).fontFamily || 'sans-serif';
+
+      for (const sticky of stickies) {
+        const pattern =
+          STICKY_PATTERNS.find((p) => p.id === sticky.patternId) ||
+          STICKY_PATTERNS[0];
+        const x = sticky.x;
+        const y = sticky.y;
+        const w = sticky.width || 224;
+        const borderWidth = 2;
+        const padding = 10; // Tailwind p-2.5
+        const fontSize = sticky.fontSize || 14;
+        const lineHeight = fontSize * 1.375; // Tailwind leading-snug
+        const maxTextWidth = Math.max(10, w - (padding + borderWidth) * 2);
+
+        ctx.save();
+        ctx.font = `${fontSize}px ${fontFamily}`;
+        ctx.textBaseline = 'top';
+
+        const wrappedLines = sticky.text
+          ? wrapStickyLines(ctx, sticky.text, maxTextWidth)
+          : [];
+        const contentHeight = Math.max(
+          80,
+          wrappedLines.length * lineHeight + padding * 2
+        );
+        const h = contentHeight + borderWidth * 2;
+
+        // Nền sticky + đổ bóng (shadow-md)
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 4;
+        ctx.fillStyle = pattern.bg;
+        drawRoundedRect(ctx, x, y, w, h, 8);
+        ctx.fill();
+        ctx.restore();
+
+        // Viền sticky (border-2)
+        ctx.strokeStyle = pattern.border;
+        ctx.lineWidth = borderWidth;
+        drawRoundedRect(
+          ctx,
+          x + borderWidth / 2,
+          y + borderWidth / 2,
+          w - borderWidth,
+          h - borderWidth,
+          8
+        );
+        ctx.stroke();
+
+        // Clip nội dung chữ bên trong khung sticky
+        drawRoundedRect(ctx, x + borderWidth, y + borderWidth, w - borderWidth * 2, h - borderWidth * 2, 6);
+        ctx.clip();
+
+        ctx.fillStyle = pattern.text;
+        const textStartX = x + borderWidth + padding;
+        let textY = y + borderWidth + padding;
+        for (const line of wrappedLines) {
+          ctx.fillText(line, textStartX, textY);
+          textY += lineHeight;
+        }
+
+        ctx.restore();
+      }
+    };
+
     const finishExport = () => {
       ctx.drawImage(canvas, 0, 0);
+      drawStickies();
       const link = document.createElement('a');
       link.download = `blue-board-note-${Date.now()}.png`;
       link.href = exportCanvas.toDataURL('image/png');
@@ -389,8 +831,18 @@ export const NotePanel: React.FC = () => {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onPointerLeave={() => {
+            lastPointerRef.current = null;
+            setHoveredStrokeIdx(null);
+          }}
           className={`w-full h-full touch-none ${
-            tool === 'select' ? 'cursor-default' : 'cursor-crosshair'
+            shiftHeld
+              ? 'cursor-move'
+              : ctrlHeld || tool === 'eraser'
+              ? 'cursor-eraser'
+              : tool === 'select'
+              ? 'cursor-default'
+              : 'cursor-pen'
           }`}
         />
 
@@ -399,6 +851,7 @@ export const NotePanel: React.FC = () => {
           const pattern =
             STICKY_PATTERNS.find((p) => p.id === sticky.patternId) ||
             STICKY_PATTERNS[0];
+          const isDragging = draggingStickyId === sticky.id;
 
           return (
             <div
@@ -411,7 +864,7 @@ export const NotePanel: React.FC = () => {
                 color: pattern.text,
                 borderColor: pattern.border,
               }}
-              className="absolute rounded-lg border-2 shadow-md flex flex-col overflow-hidden"
+              className="group absolute rounded-lg border-2 shadow-md flex flex-col overflow-hidden"
             >
               {/* Drag Handle & Controls */}
               <div
@@ -419,7 +872,11 @@ export const NotePanel: React.FC = () => {
                 onPointerMove={handleStickyDragMove}
                 onPointerUp={handleStickyDragEnd}
                 onPointerCancel={handleStickyDragEnd}
-                className="h-7 px-2 flex items-center justify-between cursor-grab active:cursor-grabbing border-b border-black/10 select-none"
+                className={`px-2 flex items-center justify-between cursor-grab active:cursor-grabbing border-black/10 select-none overflow-hidden transition-all duration-150 ${
+                  isDragging
+                    ? 'h-7 opacity-100 border-b pointer-events-auto'
+                    : 'h-0 opacity-0 border-b-0 pointer-events-none group-hover:h-7 group-hover:opacity-100 group-hover:border-b group-hover:pointer-events-auto'
+                }`}
               >
                 {/* Contrast-safe Pattern Picker */}
                 <div className="flex items-center gap-1">
@@ -520,7 +977,9 @@ export const NotePanel: React.FC = () => {
                 onPointerUp={handleStickyResizeEnd}
                 onPointerCancel={handleStickyResizeEnd}
                 title="Kéo để thay đổi chiều rộng"
-                className="absolute top-7 right-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-black/15 transition-colors"
+                className={`absolute right-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-black/15 transition-all duration-150 ${
+                  isDragging ? 'top-7' : 'top-0 group-hover:top-7'
+                }`}
               />
             </div>
           );

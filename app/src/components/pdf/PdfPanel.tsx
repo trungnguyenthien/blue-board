@@ -12,6 +12,8 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
+import { recognizeClosedShape } from '../../utils/shapeRecognition';
+import { hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -50,6 +52,79 @@ export const PdfPanel: React.FC = () => {
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NormalizedStroke | null>(null);
+  const [selectedStrokeIdx, setSelectedStrokeIdx] = useState<number | null>(null);
+  const [hoveredStrokeIdx, setHoveredStrokeIdx] = useState<number | null>(null);
+  const [blinkOn, setBlinkOn] = useState(true);
+  const [shiftHeld, setShiftHeld] = useState(false);
+  const [ctrlHeld, setCtrlHeld] = useState(false);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const pageContextRef = useRef({ annotations, pageNum, pageSize });
+  useEffect(() => {
+    pageContextRef.current = { annotations, pageNum, pageSize };
+  }, [annotations, pageNum, pageSize]);
+  const strokeTransformRef = useRef<{
+    mode: 'move' | 'resize';
+    idx: number;
+    startX: number;
+    startY: number;
+    origPoints: { x: number; y: number }[];
+    origBox: { minX: number; minY: number; width: number; height: number };
+  } | null>(null);
+
+  const activeHoveredIdx = shiftHeld || ctrlHeld ? hoveredStrokeIdx : null;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const nextShift = e.shiftKey;
+      const nextCtrl = e.ctrlKey || e.metaKey;
+      setShiftHeld(nextShift);
+      setCtrlHeld(nextCtrl);
+      if (!nextShift && !nextCtrl) {
+        setHoveredStrokeIdx(null);
+        setBlinkOn(true);
+      } else if (lastPointerRef.current) {
+        const { annotations: anns, pageNum: pNum, pageSize: pSize } = pageContextRef.current;
+        if (pSize.width > 0 && pSize.height > 0) {
+          const list = anns[pNum] || [];
+          const pixelStrokes = list.map((s) =>
+            s.points.map((p) => ({ x: p.x * pSize.width, y: p.y * pSize.height }))
+          );
+          const hit = hitTestStrokes(
+            pixelStrokes,
+            {
+              x: lastPointerRef.current.x * pSize.width,
+              y: lastPointerRef.current.y * pSize.height,
+            },
+            16
+          );
+          setHoveredStrokeIdx(hit === -1 ? null : hit);
+        }
+      }
+    };
+    const onBlur = () => {
+      setShiftHeld(false);
+      setCtrlHeld(false);
+      setHoveredStrokeIdx(null);
+      setBlinkOn(true);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
+
+  // Continuous blinking while hovering a line or polygon in Shift / Ctrl mode
+  useEffect(() => {
+    if (activeHoveredIdx === null) return;
+    const timer = window.setInterval(() => {
+      setBlinkOn((prev) => !prev);
+    }, 220);
+    return () => window.clearInterval(timer);
+  }, [activeHoveredIdx]);
 
   // Load PDF document whenever pdfBytes changes (e.g. session restore or switch)
   useEffect(() => {
@@ -125,25 +200,129 @@ export const PdfPanel: React.FC = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const pageStrokes = annotations[pageNum] || [];
 
-    for (const s of pageStrokes) {
+    for (let idx = 0; idx < pageStrokes.length; idx++) {
+      const s = pageStrokes[idx];
       if (s.points.length < 2) continue;
+      const pixelPts = s.points.map((p) => ({
+        x: p.x * pageSize.width,
+        y: p.y * pageSize.height,
+      }));
+      const isHoveredBlinking = activeHoveredIdx === idx;
+      const scaledWidth = (s.width / 800) * pageSize.width;
+      const baseWidth = s.isHighlighter ? scaledWidth * 3 : scaledWidth;
+      const baseAlpha = s.isHighlighter ? 0.35 : 1;
+
       ctx.save();
       ctx.beginPath();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = s.color;
-      const scaledWidth = (s.width / 800) * pageSize.width;
-      ctx.lineWidth = s.isHighlighter ? scaledWidth * 3 : scaledWidth;
-      ctx.globalAlpha = s.isHighlighter ? 0.35 : 1;
-
-      ctx.moveTo(s.points[0].x * pageSize.width, s.points[0].y * pageSize.height);
-      for (let i = 1; i < s.points.length; i++) {
-        ctx.lineTo(s.points[i].x * pageSize.width, s.points[i].y * pageSize.height);
+      ctx.moveTo(pixelPts[0].x, pixelPts[0].y);
+      for (let i = 1; i < pixelPts.length; i++) {
+        ctx.lineTo(pixelPts[i].x, pixelPts[i].y);
       }
-      ctx.stroke();
+
+      if (isHoveredBlinking) {
+        const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
+        if (blinkOn) {
+          if (isClosedPolygon(pixelPts)) {
+            ctx.fillStyle = ctrlHeld
+              ? 'rgba(239, 68, 68, 0.18)'
+              : 'rgba(37, 99, 235, 0.16)';
+            ctx.fill();
+          }
+          ctx.shadowColor = flashColor;
+          ctx.shadowBlur = 12;
+          ctx.strokeStyle = flashColor;
+          ctx.lineWidth = baseWidth + 3;
+          ctx.globalAlpha = 1;
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = baseWidth;
+          ctx.globalAlpha = 0.15;
+          ctx.stroke();
+        }
+      } else {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = baseWidth;
+        ctx.globalAlpha = baseAlpha;
+        ctx.stroke();
+      }
       ctx.restore();
     }
-  }, [annotations, pageNum, pageSize]);
+
+    if (shiftHeld) {
+      for (let idx = 0; idx < pageStrokes.length; idx++) {
+        const pts = pageStrokes[idx].points;
+        if (pts.length === 0) continue;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          const px = p.x * pageSize.width;
+          const py = p.y * pageSize.height;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+        const isSelected = idx === selectedStrokeIdx;
+
+        ctx.save();
+        if (isSelected) {
+          ctx.strokeStyle = '#2563eb';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#2563eb';
+          ctx.fillRect(maxX + 2, maxY + 2, 10, 10);
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, isSelected ? 7 : 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#2563eb' : '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#2563eb';
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    if (ctrlHeld) {
+      for (let idx = 0; idx < pageStrokes.length; idx++) {
+        const pts = pageStrokes[idx].points;
+        if (pts.length === 0) continue;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          const px = p.x * pageSize.width;
+          const py = p.y * pageSize.height;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(cx - 3.5, cy - 3.5);
+        ctx.lineTo(cx + 3.5, cy + 3.5);
+        ctx.moveTo(cx + 3.5, cy - 3.5);
+        ctx.lineTo(cx - 3.5, cy + 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }, [annotations, pageNum, pageSize, shiftHeld, ctrlHeld, selectedStrokeIdx, activeHoveredIdx, blinkOn]);
 
   const getNormPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -154,9 +333,90 @@ export const PdfPanel: React.FC = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (tool === 'select' || !pdfDoc) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (!pdfDoc) return;
     const pt = getNormPoint(e);
+    const isCtrlEraser = e.ctrlKey || e.metaKey;
+
+    if (e.shiftKey) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const list = annotations[pageNum] || [];
+      if (selectedStrokeIdx !== null && list[selectedStrokeIdx]) {
+        const pts = list[selectedStrokeIdx].points;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        if (Math.abs(pt.x - maxX) < 0.03 && Math.abs(pt.y - maxY) < 0.03) {
+          strokeTransformRef.current = {
+            mode: 'resize',
+            idx: selectedStrokeIdx,
+            startX: pt.x,
+            startY: pt.y,
+            origPoints: pts.map((p) => ({ ...p })),
+            origBox: { minX, minY, width: Math.max(0.02, maxX - minX), height: Math.max(0.02, maxY - minY) },
+          };
+          return;
+        }
+      }
+
+      const pixelStrokes = list.map((s) =>
+        s.points.map((p) => ({ x: p.x * pageSize.width, y: p.y * pageSize.height }))
+      );
+      const hitIdx = hitTestStrokes(
+        pixelStrokes,
+        { x: pt.x * pageSize.width, y: pt.y * pageSize.height },
+        16
+      );
+      if (hitIdx !== -1) {
+        setSelectedStrokeIdx(hitIdx);
+        const pts = list[hitIdx].points;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        strokeTransformRef.current = {
+          mode: 'move',
+          idx: hitIdx,
+          startX: pt.x,
+          startY: pt.y,
+          origPoints: pts.map((p) => ({ ...p })),
+          origBox: { minX, minY, width: Math.max(0.02, maxX - minX), height: Math.max(0.02, maxY - minY) },
+        };
+      } else {
+        setSelectedStrokeIdx(null);
+      }
+      return;
+    }
+
+    if (isCtrlEraser) {
+      const list = annotations[pageNum] || [];
+      const pixelStrokes = list.map((s) =>
+        s.points.map((p) => ({ x: p.x * pageSize.width, y: p.y * pageSize.height }))
+      );
+      const hitIdx = hitTestStrokes(
+        pixelStrokes,
+        { x: pt.x * pageSize.width, y: pt.y * pageSize.height },
+        16
+      );
+      if (hitIdx !== -1) {
+        setAnnotations((prev) => ({
+          ...prev,
+          [pageNum]: (prev[pageNum] || []).filter((_, i) => i !== hitIdx),
+        }));
+        setHoveredStrokeIdx(null);
+        setSelectedStrokeIdx((prev) => (prev === hitIdx ? null : prev));
+      }
+      return;
+    }
+
+    if (tool === 'select') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
 
     if (tool === 'eraser') {
       setAnnotations((prev) => {
@@ -187,10 +447,66 @@ export const PdfPanel: React.FC = () => {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
     const pt = getNormPoint(e);
+    lastPointerRef.current = pt;
 
-    if (tool === 'eraser') {
+    if (strokeTransformRef.current) {
+      const { mode, idx, startX, startY, origPoints, origBox } = strokeTransformRef.current;
+      const dx = pt.x - startX;
+      const dy = pt.y - startY;
+      setAnnotations((prev) => {
+        const list = prev[pageNum] || [];
+        return {
+          ...prev,
+          [pageNum]: list.map((s, i) => {
+            if (i !== idx) return s;
+            if (mode === 'move') {
+              return { ...s, points: origPoints.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
+            } else {
+              const sx = Math.max(0.2, (origBox.width + dx) / origBox.width);
+              const sy = Math.max(0.2, (origBox.height + dy) / origBox.height);
+              return {
+                ...s,
+                points: origPoints.map((p) => ({
+                  x: origBox.minX + (p.x - origBox.minX) * sx,
+                  y: origBox.minY + (p.y - origBox.minY) * sy,
+                })),
+              };
+            }
+          }),
+        };
+      });
+      return;
+    }
+
+    if (!isDrawingRef.current) {
+      if (
+        (e.shiftKey || e.ctrlKey || e.metaKey || shiftHeld || ctrlHeld) &&
+        pageSize.width > 0 &&
+        pageSize.height > 0
+      ) {
+        const list = annotations[pageNum] || [];
+        const pixelStrokes = list.map((s) =>
+          s.points.map((p) => ({ x: p.x * pageSize.width, y: p.y * pageSize.height }))
+        );
+        const hit = hitTestStrokes(
+          pixelStrokes,
+          { x: pt.x * pageSize.width, y: pt.y * pageSize.height },
+          16
+        );
+        const nextHovered = hit === -1 ? null : hit;
+        if (nextHovered !== hoveredStrokeIdx) {
+          setHoveredStrokeIdx(nextHovered);
+          setBlinkOn(true);
+        }
+      } else if (hoveredStrokeIdx !== null) {
+        setHoveredStrokeIdx(null);
+      }
+      return;
+    }
+    const isCtrlEraser = e.ctrlKey || e.metaKey;
+
+    if (tool === 'eraser' || isCtrlEraser) {
       setAnnotations((prev) => {
         const list = prev[pageNum] || [];
         return {
@@ -215,6 +531,20 @@ export const PdfPanel: React.FC = () => {
   };
 
   const handlePointerUp = () => {
+    if (strokeTransformRef.current) {
+      strokeTransformRef.current = null;
+      return;
+    }
+    if (isDrawingRef.current && currentStrokeRef.current && tool !== 'eraser') {
+      const snapped = recognizeClosedShape(currentStrokeRef.current.points);
+      if (snapped) {
+        const updated = { ...currentStrokeRef.current, points: snapped };
+        setAnnotations((prev) => {
+          const list = prev[pageNum] || [];
+          return { ...prev, [pageNum]: [...list.slice(0, -1), updated] };
+        });
+      }
+    }
     isDrawingRef.current = false;
     currentStrokeRef.current = null;
   };
@@ -368,8 +698,18 @@ export const PdfPanel: React.FC = () => {
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              onPointerLeave={() => {
+                lastPointerRef.current = null;
+                setHoveredStrokeIdx(null);
+              }}
               className={`absolute inset-0 touch-none ${
-                tool === 'select' ? 'pointer-events-none' : 'cursor-crosshair'
+                shiftHeld
+                  ? 'cursor-move pointer-events-auto'
+                  : ctrlHeld || tool === 'eraser'
+                  ? 'cursor-eraser pointer-events-auto'
+                  : tool === 'select'
+                  ? 'pointer-events-none'
+                  : 'cursor-pen'
               }`}
             />
           </div>

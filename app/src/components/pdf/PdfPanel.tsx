@@ -11,16 +11,9 @@ import {
   Download,
   Undo2,
 } from 'lucide-react';
-import { useBoardStore } from '../../store/useBoardStore';
+import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
-
-interface NormalizedStroke {
-  points: { x: number; y: number }[]; // 0..1 normalized to page width/height
-  color: string;
-  width: number; // relative to 800px base width
-  isHighlighter: boolean;
-}
 
 function hexToRgb(hex: string) {
   const clean = hex.replace('#', '');
@@ -31,38 +24,64 @@ function hexToRgb(hex: string) {
 }
 
 export const PdfPanel: React.FC = () => {
-  const { tool, color, strokeWidth } = useBoardStore();
+  const {
+    tool,
+    color,
+    strokeWidth,
+    pdfBytes,
+    pdfFileName: fileName,
+    pdfPageNum: pageNum,
+    pdfScale: scale,
+    pdfAnnotations: annotations,
+    setPdfDocumentData,
+    setPdfPageNum: setPageNum,
+    setPdfScale: setScale,
+    setPdfAnnotations: setAnnotations,
+  } = useBoardStore();
 
-  const [pdfBytes, setPdfBytes] = useState<ArrayBuffer | null>(null);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
-  const [fileName, setFileName] = useState<string>('document.pdf');
-  const [pageNum, setPageNum] = useState<number>(1);
   const [numPages, setNumPages] = useState<number>(0);
-  const [scale, setScale] = useState<number>(1.2);
   const [pageSize, setPageSize] = useState<{ width: number; height: number }>({
     width: 0,
     height: 0,
   });
-
-  // Annotations per page (1-indexed)
-  const [annotations, setAnnotations] = useState<Record<number, NormalizedStroke[]>>({});
 
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NormalizedStroke | null>(null);
 
+  // Load PDF document whenever pdfBytes changes (e.g. session restore or switch)
+  useEffect(() => {
+    let cancelled = false;
+    if (!pdfBytes) {
+      setPdfDoc(null);
+      setNumPages(0);
+      return;
+    }
+    pdfjsLib
+      .getDocument({ data: pdfBytes.slice(0) })
+      .promise.then((doc) => {
+        if (cancelled) return;
+        setPdfDoc(doc);
+        setNumPages(doc.numPages);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPdfDoc(null);
+          setNumPages(0);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pdfBytes]);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setFileName(file.name);
     const buffer = await file.arrayBuffer();
-    setPdfBytes(buffer.slice(0));
-    const doc = await pdfjsLib.getDocument({ data: buffer }).promise;
-    setPdfDoc(doc);
-    setNumPages(doc.numPages);
-    setPageNum(1);
-    setAnnotations({});
+    setPdfDocumentData(file.name, buffer);
   };
 
   // Render current PDF page
@@ -253,9 +272,11 @@ export const PdfPanel: React.FC = () => {
     <div className="h-full w-full flex flex-col bg-slate-200">
       {/* Sub-toolbar */}
       <div className="h-9 px-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs shrink-0">
-        <label className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-600 text-white hover:bg-blue-700 cursor-pointer font-medium">
+        <label
+          title="Mở file PDF"
+          className="p-1.5 rounded-md bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+        >
           <FileUp className="w-3.5 h-3.5" />
-          <span>Mở PDF</span>
           <input
             type="file"
             accept="application/pdf"
@@ -317,11 +338,10 @@ export const PdfPanel: React.FC = () => {
 
             <button
               onClick={handleExportPdf}
-              className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 text-white hover:bg-slate-700 cursor-pointer"
+              className="p-1.5 rounded-md bg-slate-800 text-white hover:bg-slate-700 cursor-pointer"
               title="Xuất PDF kèm nét vẽ"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Xuất PDF</span>
             </button>
           </div>
         )}

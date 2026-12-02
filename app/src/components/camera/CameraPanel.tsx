@@ -313,35 +313,32 @@ export const CameraPanel: React.FC = () => {
 
           <button
             onClick={toggleFreeze}
-            className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer ${
+            className={`p-1.5 rounded cursor-pointer ${
               isFrozen
-                ? 'bg-amber-500 text-slate-950 font-medium'
+                ? 'bg-amber-500 text-slate-950'
                 : 'bg-slate-700 hover:bg-slate-600'
             }`}
-            title="Đóng băng khung hình để vẽ chú thích"
+            title={isFrozen ? 'Tiếp tục video trực tiếp' : 'Đóng băng khung hình để vẽ chú thích'}
           >
             {isFrozen ? <Play className="w-3.5 h-3.5" /> : <Snowflake className="w-3.5 h-3.5" />}
-            <span>{isFrozen ? 'Tiếp tục' : 'Đóng băng'}</span>
           </button>
 
           <button
             onClick={handleSnapshotToNote}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-blue-600 hover:bg-blue-500 cursor-pointer font-medium"
+            className="p-1.5 rounded bg-blue-600 hover:bg-blue-500 cursor-pointer"
             title="Chụp ảnh gửi sang Note"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Sang Note</span>
           </button>
 
           <button
             onClick={toggleRecord}
-            className={`flex items-center gap-1 px-2 py-1 rounded cursor-pointer ${
+            className={`p-1.5 rounded cursor-pointer ${
               isRecording ? 'bg-red-600 animate-pulse' : 'bg-slate-700 hover:bg-slate-600'
             }`}
-            title="Quay video thí nghiệm offline"
+            title={isRecording ? 'Dừng quay và lưu video' : 'Quay video thí nghiệm offline'}
           >
             {isRecording ? <Square className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5 text-red-400" />}
-            <span>{isRecording ? 'Dừng' : 'Quay'}</span>
           </button>
         </div>
       </div>

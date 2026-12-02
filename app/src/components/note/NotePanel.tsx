@@ -1,39 +1,58 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Trash2, Download, Undo2, Type, PenTool, Grid3X3 } from 'lucide-react';
-import { useBoardStore } from '../../store/useBoardStore';
+import React, { useEffect, useRef } from 'react';
+import { Trash2, Download, Undo2, StickyNote, Grid3X3, X, Minus, Plus } from 'lucide-react';
+import { useBoardStore, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 
-type NoteBg = 'plain' | 'grid' | 'ruled' | 'chalkboard';
-type NoteMode = 'draw' | 'text';
-
-interface Stroke {
-  points: { x: number; y: number }[];
-  color: string;
-  width: number;
-  isHighlighter: boolean;
+interface StickyPattern {
+  id: string;
+  name: string;
+  bg: string;
+  text: string;
+  border: string;
 }
 
-export const NotePanel: React.FC = () => {
-  const { tool, color, strokeWidth, pendingSnapshot, consumeSnapshot } =
-    useBoardStore();
+const STICKY_PATTERNS: StickyPattern[] = [
+  { id: 'sunny', name: 'Vàng nắng', bg: '#fef08a', text: '#1e293b', border: '#eab308' },
+  { id: 'navy', name: 'Xanh đậm', bg: '#1e3a8a', text: '#ffffff', border: '#1d4ed8' },
+  { id: 'mint', name: 'Xanh bạc hà', bg: '#bbf7d0', text: '#14532d', border: '#22c55e' },
+  { id: 'rose', name: 'Hồng phấn', bg: '#fecdd3', text: '#881337', border: '#f43f5e' },
+  { id: 'slate', name: 'Than chì', bg: '#1e293b', text: '#f8fafc', border: '#475569' },
+];
 
-  const [mode, setMode] = useState<NoteMode>('draw');
-  const [bg, setBg] = useState<NoteBg>('grid');
-  const [text, setText] = useState<string>('');
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
-  const [snapshotImg, setSnapshotImg] = useState<string | null>(null);
+export const NotePanel: React.FC = () => {
+  const {
+    tool,
+    color,
+    strokeWidth,
+    noteBg: bg,
+    noteStrokes: strokes,
+    noteStickies: stickies,
+    noteSnapshot: snapshotImg,
+    setNoteBg: setBg,
+    setNoteStrokes: setStrokes,
+    setNoteStickies: setStickies,
+    setNoteSnapshot: setSnapshotImg,
+  } = useBoardStore();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDrawingRef = useRef(false);
-  const currentStrokeRef = useRef<Stroke | null>(null);
+  const currentStrokeRef = useRef<NoteStroke | null>(null);
 
-  // Consume snapshot sent from Camera module
-  useEffect(() => {
-    if (pendingSnapshot) {
-      setSnapshotImg(pendingSnapshot);
-      consumeSnapshot();
-    }
-  }, [pendingSnapshot, consumeSnapshot]);
+  // Dragging state for sticky notes
+  const dragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  // Resizing width state for sticky notes
+  const resizeRef = useRef<{
+    id: string;
+    startX: number;
+    origWidth: number;
+  } | null>(null);
 
   // Resize canvas to match container
   useEffect(() => {
@@ -94,13 +113,12 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mode !== 'draw' || tool === 'select') return;
+    if (tool === 'select') return;
     e.currentTarget.setPointerCapture(e.pointerId);
 
     const pt = getPoint(e);
 
     if (tool === 'eraser') {
-      // Remove strokes near pointer
       setStrokes((prev) =>
         prev.filter(
           (s) =>
@@ -114,7 +132,7 @@ export const NotePanel: React.FC = () => {
     }
 
     isDrawingRef.current = true;
-    const newStroke: Stroke = {
+    const newStroke: NoteStroke = {
       points: [pt],
       color: bg === 'chalkboard' && color === '#0f172a' ? '#ffffff' : color,
       width: strokeWidth,
@@ -125,7 +143,7 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || mode !== 'draw') return;
+    if (!isDrawingRef.current) return;
     const pt = getPoint(e);
 
     if (tool === 'eraser') {
@@ -150,12 +168,86 @@ export const NotePanel: React.FC = () => {
     currentStrokeRef.current = null;
   };
 
+  const handleAddSticky = () => {
+    const offset = (stickies.length % 5) * 24;
+    setStickies((prev) => [
+      ...prev,
+      {
+        id: `sticky-${Date.now()}`,
+        x: 32 + offset,
+        y: 32 + offset,
+        width: 224,
+        text: '',
+        fontSize: 14,
+        patternId: STICKY_PATTERNS[prev.length % STICKY_PATTERNS.length].id,
+      },
+    ]);
+  };
+
+  const handleStickyDragStart = (
+    e: React.PointerEvent<HTMLDivElement>,
+    sticky: StickyItem
+  ) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      id: sticky.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: sticky.x,
+      origY: sticky.y,
+    };
+  };
+
+  const handleStickyDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const { id, startX, startY, origX, origY } = dragRef.current;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    setStickies((prev) =>
+      prev.map((s) =>
+        s.id === id ? { ...s, x: Math.max(0, origX + dx), y: Math.max(0, origY + dy) } : s
+      )
+    );
+  };
+
+  const handleStickyDragEnd = () => {
+    dragRef.current = null;
+  };
+
+  const handleStickyResizeStart = (
+    e: React.PointerEvent<HTMLDivElement>,
+    sticky: StickyItem
+  ) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    resizeRef.current = {
+      id: sticky.id,
+      startX: e.clientX,
+      origWidth: sticky.width || 224,
+    };
+  };
+
+  const handleStickyResizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!resizeRef.current) return;
+    const { id, startX, origWidth } = resizeRef.current;
+    const nextWidth = Math.min(600, Math.max(160, origWidth + (e.clientX - startX)));
+    setStickies((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, width: nextWidth } : s))
+    );
+  };
+
+  const handleStickyResizeEnd = () => {
+    resizeRef.current = null;
+  };
+
   const handleUndo = () => {
     setStrokes((prev) => prev.slice(0, -1));
   };
 
   const handleClear = () => {
     setStrokes([]);
+    setStickies([]);
     setSnapshotImg(null);
   };
 
@@ -220,49 +312,33 @@ export const NotePanel: React.FC = () => {
     <div className="h-full w-full flex flex-col bg-white">
       {/* Sub-toolbar */}
       <div className="h-9 px-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between text-xs shrink-0">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
-            onClick={() => setMode('draw')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md cursor-pointer ${
-              mode === 'draw'
-                ? 'bg-blue-100 text-blue-700 font-medium'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
+            onClick={handleAddSticky}
+            title="Thêm Sticky Note"
+            className="p-1.5 rounded-md bg-amber-400 text-slate-900 hover:bg-amber-300 cursor-pointer shadow-xs"
           >
-            <PenTool className="w-3.5 h-3.5" />
-            <span>Vẽ tay</span>
-          </button>
-          <button
-            onClick={() => setMode('text')}
-            className={`flex items-center gap-1 px-2 py-1 rounded-md cursor-pointer ${
-              mode === 'text'
-                ? 'bg-blue-100 text-blue-700 font-medium'
-                : 'text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <Type className="w-3.5 h-3.5" />
-            <span>Gõ chữ</span>
+            <StickyNote className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
             onClick={() =>
-              setBg((prev) =>
-                prev === 'grid'
+              setBg(
+                bg === 'grid'
                   ? 'ruled'
-                  : prev === 'ruled'
+                  : bg === 'ruled'
                   ? 'chalkboard'
-                  : prev === 'chalkboard'
+                  : bg === 'chalkboard'
                   ? 'plain'
                   : 'grid'
               )
             }
-            className="flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 hover:bg-slate-200 cursor-pointer"
-            title="Đổi nền bảng"
+            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-200 cursor-pointer"
+            title={`Đổi nền bảng (hiện tại: ${bg})`}
           >
             <Grid3X3 className="w-3.5 h-3.5" />
-            <span className="capitalize">{bg}</span>
           </button>
 
           <button
@@ -284,11 +360,10 @@ export const NotePanel: React.FC = () => {
 
           <button
             onClick={handleExportPng}
-            className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 text-white hover:bg-slate-700 cursor-pointer"
+            className="p-1.5 rounded-md bg-slate-800 text-white hover:bg-slate-700 cursor-pointer"
             title="Lưu bảng thành ảnh PNG"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>PNG</span>
           </button>
         </div>
       </div>
@@ -307,27 +382,149 @@ export const NotePanel: React.FC = () => {
           />
         )}
 
-        {mode === 'text' ? (
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Gõ ghi chú, công thức hoặc tóm tắt bài giảng tại đây..."
-            className={`w-full h-full p-5 bg-transparent resize-none outline-none text-base leading-relaxed font-sans ${
-              bg === 'chalkboard' ? 'text-white placeholder:text-emerald-200/60' : 'text-slate-800'
-            }`}
-          />
-        ) : (
-          <canvas
-            ref={canvasRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            className={`w-full h-full touch-none ${
-              tool === 'select' ? 'cursor-default' : 'cursor-crosshair'
-            }`}
-          />
-        )}
+        {/* Freehand Drawing Canvas */}
+        <canvas
+          ref={canvasRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className={`w-full h-full touch-none ${
+            tool === 'select' ? 'cursor-default' : 'cursor-crosshair'
+          }`}
+        />
+
+        {/* Sticky Notes Layer */}
+        {stickies.map((sticky) => {
+          const pattern =
+            STICKY_PATTERNS.find((p) => p.id === sticky.patternId) ||
+            STICKY_PATTERNS[0];
+
+          return (
+            <div
+              key={sticky.id}
+              style={{
+                left: sticky.x,
+                top: sticky.y,
+                width: sticky.width || 224,
+                backgroundColor: pattern.bg,
+                color: pattern.text,
+                borderColor: pattern.border,
+              }}
+              className="absolute rounded-lg border-2 shadow-md flex flex-col overflow-hidden"
+            >
+              {/* Drag Handle & Controls */}
+              <div
+                onPointerDown={(e) => handleStickyDragStart(e, sticky)}
+                onPointerMove={handleStickyDragMove}
+                onPointerUp={handleStickyDragEnd}
+                onPointerCancel={handleStickyDragEnd}
+                className="h-7 px-2 flex items-center justify-between cursor-grab active:cursor-grabbing border-b border-black/10 select-none"
+              >
+                {/* Contrast-safe Pattern Picker */}
+                <div className="flex items-center gap-1">
+                  {STICKY_PATTERNS.map((p) => (
+                    <button
+                      key={p.id}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() =>
+                        setStickies((prev) =>
+                          prev.map((item) =>
+                            item.id === sticky.id ? { ...item, patternId: p.id } : item
+                          )
+                        )
+                      }
+                      title={p.name}
+                      className={`w-3.5 h-3.5 rounded-full border cursor-pointer ${
+                        sticky.patternId === p.id
+                          ? 'ring-2 ring-blue-500 scale-110'
+                          : 'opacity-80 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: p.bg, borderColor: p.border }}
+                    />
+                  ))}
+                </div>
+
+                {/* Font Size & Delete */}
+                <div
+                  className="flex items-center gap-0.5"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <button
+                    onClick={() =>
+                      setStickies((prev) =>
+                        prev.map((item) =>
+                          item.id === sticky.id
+                            ? { ...item, fontSize: Math.max(11, item.fontSize - 2) }
+                            : item
+                        )
+                      )
+                    }
+                    className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
+                    title="Giảm cỡ chữ"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() =>
+                      setStickies((prev) =>
+                        prev.map((item) =>
+                          item.id === sticky.id
+                            ? { ...item, fontSize: Math.min(28, item.fontSize + 2) }
+                            : item
+                        )
+                      )
+                    }
+                    className="p-0.5 rounded hover:bg-black/10 cursor-pointer"
+                    title="Tăng cỡ chữ"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={() =>
+                      setStickies((prev) => prev.filter((item) => item.id !== sticky.id))
+                    }
+                    className="p-0.5 rounded hover:bg-black/10 cursor-pointer ml-0.5"
+                    title="Xóa sticky"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Sticky Textarea (Auto-fit height) */}
+              <textarea
+                ref={(el) => {
+                  if (el) {
+                    el.style.height = 'auto';
+                    el.style.height = `${Math.max(80, el.scrollHeight)}px`;
+                  }
+                }}
+                value={sticky.text}
+                onChange={(e) =>
+                  setStickies((prev) =>
+                    prev.map((item) =>
+                      item.id === sticky.id ? { ...item, text: e.target.value } : item
+                    )
+                  )
+                }
+                placeholder="Ghi chú..."
+                style={{ fontSize: `${sticky.fontSize}px`, color: pattern.text }}
+                className="w-full p-2.5 bg-transparent resize-none overflow-hidden outline-none leading-snug placeholder:opacity-50"
+              />
+
+              {/* Right-edge Width Resize Handle */}
+              <div
+                onPointerDown={(e) => handleStickyResizeStart(e, sticky)}
+                onPointerMove={handleStickyResizeMove}
+                onPointerUp={handleStickyResizeEnd}
+                onPointerCancel={handleStickyResizeEnd}
+                title="Kéo để thay đổi chiều rộng"
+                className="absolute top-7 right-0 bottom-0 w-1.5 cursor-ew-resize hover:bg-black/15 transition-colors"
+              />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

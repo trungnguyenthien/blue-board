@@ -31,7 +31,7 @@ export const PaneHeader: React.FC<PaneHeaderProps> = ({
             <button
               key={opt.id}
               onClick={() => setPaneView(side, opt.id)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                 active
                   ? 'bg-white text-blue-700 shadow-sm border border-slate-200'
                   : 'text-slate-600 hover:bg-slate-200/70'
@@ -39,7 +39,6 @@ export const PaneHeader: React.FC<PaneHeaderProps> = ({
               title={`Chuyển sang ${opt.label} (tự động hoán đổi nếu đang mở ở khung kia)`}
             >
               {opt.icon}
-              <span>{opt.label}</span>
             </button>
           );
         })}

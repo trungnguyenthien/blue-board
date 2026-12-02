@@ -1,24 +1,83 @@
 import { create } from 'zustand';
+import {
+  deleteSessionFromDB,
+  getActiveSessionId,
+  listSessionsFromDB,
+  loadSessionFromDB,
+  saveSessionToDB,
+  setActiveSessionId,
+  type SessionData,
+  type SessionMeta,
+} from '../utils/sessionStorage';
 
 export type ViewType = 'pdf' | 'note' | 'camera';
 export type DrawTool = 'select' | 'pen' | 'highlighter' | 'eraser';
 export type PaneSide = 'left' | 'right';
+export type NoteBg = 'plain' | 'grid' | 'ruled' | 'chalkboard';
+
+export interface NoteStroke {
+  points: { x: number; y: number }[];
+  color: string;
+  width: number;
+  isHighlighter: boolean;
+}
+
+export interface StickyItem {
+  id: string;
+  x: number;
+  y: number;
+  width?: number;
+  text: string;
+  fontSize: number;
+  patternId: string;
+}
+
+export interface NormalizedStroke {
+  points: { x: number; y: number }[];
+  color: string;
+  width: number;
+  isHighlighter: boolean;
+}
 
 interface BoardState {
+  // Session management
+  isHydrated: boolean;
+  activeSessionId: string;
+  sessionName: string;
+  sessions: SessionMeta[];
+
+  // Layout
   leftView: ViewType;
   rightView: ViewType;
   direction: 'horizontal' | 'vertical';
   spotlight: PaneSide | null;
 
-  // Shared drawing toolbar state
+  // Shared drawing toolbar
   tool: DrawTool;
   color: string;
   strokeWidth: number;
 
-  // Cross-module bridge: Camera snapshot -> Note
-  pendingSnapshot: string | null;
+  // Note state (persisted)
+  noteBg: NoteBg;
+  noteStrokes: NoteStroke[];
+  noteStickies: StickyItem[];
+  noteSnapshot: string | null;
 
-  // Actions
+  // PDF state (persisted)
+  pdfFileName: string;
+  pdfBytes: ArrayBuffer | null;
+  pdfPageNum: number;
+  pdfScale: number;
+  pdfAnnotations: Record<number, NormalizedStroke[]>;
+
+  // Session actions
+  initSession: () => Promise<void>;
+  createNewSession: (name?: string) => Promise<void>;
+  switchSession: (id: string) => Promise<void>;
+  deleteSession: (id: string) => Promise<void>;
+  renameSession: (name: string) => void;
+
+  // Layout & Tool actions
   setPaneView: (side: PaneSide, nextView: ViewType) => void;
   setPreset: (left: ViewType, right: ViewType) => void;
   toggleDirection: () => void;
@@ -26,11 +85,79 @@ interface BoardState {
   setTool: (tool: DrawTool) => void;
   setColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
+
+  // Note actions
+  setNoteBg: (bg: NoteBg) => void;
+  setNoteStrokes: (updater: NoteStroke[] | ((prev: NoteStroke[]) => NoteStroke[])) => void;
+  setNoteStickies: (updater: StickyItem[] | ((prev: StickyItem[]) => StickyItem[])) => void;
+  setNoteSnapshot: (dataUrl: string | null) => void;
   sendSnapshotToNote: (dataUrl: string) => void;
-  consumeSnapshot: () => void;
+
+  // PDF actions
+  setPdfDocumentData: (fileName: string, bytes: ArrayBuffer | null) => void;
+  setPdfPageNum: (page: number | ((prev: number) => number)) => void;
+  setPdfScale: (scale: number | ((prev: number) => number)) => void;
+  setPdfAnnotations: (
+    updater:
+      | Record<number, NormalizedStroke[]>
+      | ((prev: Record<number, NormalizedStroke[]>) => Record<number, NormalizedStroke[]>)
+  ) => void;
 }
 
-export const useBoardStore = create<BoardState>((set) => ({
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleSave(get: () => BoardState) {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const s = get();
+    if (!s.isHydrated) return;
+    const data: SessionData = {
+      id: s.activeSessionId,
+      name: s.sessionName,
+      updatedAt: Date.now(),
+      leftView: s.leftView,
+      rightView: s.rightView,
+      direction: s.direction,
+      noteBg: s.noteBg,
+      noteStrokes: s.noteStrokes,
+      noteStickies: s.noteStickies,
+      noteSnapshot: s.noteSnapshot,
+      pdfFileName: s.pdfFileName,
+      pdfBytes: s.pdfBytes,
+      pdfPageNum: s.pdfPageNum,
+      pdfScale: s.pdfScale,
+      pdfAnnotations: s.pdfAnnotations,
+    };
+    await saveSessionToDB(data);
+    const sessions = await listSessionsFromDB();
+    useBoardStore.setState({ sessions });
+  }, 300);
+}
+
+const createDefaultSessionData = (id: string, name: string): SessionData => ({
+  id,
+  name,
+  updatedAt: Date.now(),
+  leftView: 'pdf',
+  rightView: 'note',
+  direction: 'horizontal',
+  noteBg: 'grid',
+  noteStrokes: [],
+  noteStickies: [],
+  noteSnapshot: null,
+  pdfFileName: 'document.pdf',
+  pdfBytes: null,
+  pdfPageNum: 1,
+  pdfScale: 1.2,
+  pdfAnnotations: {},
+});
+
+export const useBoardStore = create<BoardState>((set, get) => ({
+  isHydrated: false,
+  activeSessionId: 'default',
+  sessionName: 'Phiên học 1',
+  sessions: [],
+
   leftView: 'pdf',
   rightView: 'note',
   direction: 'horizontal',
@@ -40,13 +167,131 @@ export const useBoardStore = create<BoardState>((set) => ({
   color: '#1d4ed8',
   strokeWidth: 3,
 
-  pendingSnapshot: null,
+  noteBg: 'grid',
+  noteStrokes: [],
+  noteStickies: [],
+  noteSnapshot: null,
 
-  setPaneView: (side, nextView) =>
+  pdfFileName: 'document.pdf',
+  pdfBytes: null,
+  pdfPageNum: 1,
+  pdfScale: 1.2,
+  pdfAnnotations: {},
+
+  initSession: async () => {
+    const savedId = getActiveSessionId();
+    let session = savedId ? await loadSessionFromDB(savedId) : null;
+
+    if (!session) {
+      const all = await listSessionsFromDB();
+      if (all.length > 0) {
+        session = await loadSessionFromDB(all[0].id);
+      }
+    }
+
+    if (!session) {
+      const newId = `session-${Date.now()}`;
+      session = createDefaultSessionData(newId, 'Phiên học 1');
+      await saveSessionToDB(session);
+    }
+
+    setActiveSessionId(session.id);
+    const sessions = await listSessionsFromDB();
+
+    set({
+      isHydrated: true,
+      activeSessionId: session.id,
+      sessionName: session.name,
+      sessions,
+      leftView: session.leftView,
+      rightView: session.rightView,
+      direction: session.direction,
+      noteBg: session.noteBg,
+      noteStrokes: session.noteStrokes || [],
+      noteStickies: session.noteStickies || [],
+      noteSnapshot: session.noteSnapshot || null,
+      pdfFileName: session.pdfFileName || 'document.pdf',
+      pdfBytes: session.pdfBytes || null,
+      pdfPageNum: session.pdfPageNum || 1,
+      pdfScale: session.pdfScale || 1.2,
+      pdfAnnotations: session.pdfAnnotations || {},
+    });
+  },
+
+  createNewSession: async (name) => {
+    const count = get().sessions.length + 1;
+    const newId = `session-${Date.now()}`;
+    const sessionName = name?.trim() || `Phiên học ${count}`;
+    const fresh = createDefaultSessionData(newId, sessionName);
+    await saveSessionToDB(fresh);
+    setActiveSessionId(newId);
+    const sessions = await listSessionsFromDB();
+
+    set({
+      activeSessionId: fresh.id,
+      sessionName: fresh.name,
+      sessions,
+      leftView: fresh.leftView,
+      rightView: fresh.rightView,
+      direction: fresh.direction,
+      spotlight: null,
+      noteBg: fresh.noteBg,
+      noteStrokes: [],
+      noteStickies: [],
+      noteSnapshot: null,
+      pdfFileName: 'document.pdf',
+      pdfBytes: null,
+      pdfPageNum: 1,
+      pdfScale: 1.2,
+      pdfAnnotations: {},
+    });
+  },
+
+  switchSession: async (id) => {
+    const session = await loadSessionFromDB(id);
+    if (!session) return;
+    setActiveSessionId(session.id);
+    set({
+      activeSessionId: session.id,
+      sessionName: session.name,
+      spotlight: null,
+      leftView: session.leftView,
+      rightView: session.rightView,
+      direction: session.direction,
+      noteBg: session.noteBg,
+      noteStrokes: session.noteStrokes || [],
+      noteStickies: session.noteStickies || [],
+      noteSnapshot: session.noteSnapshot || null,
+      pdfFileName: session.pdfFileName || 'document.pdf',
+      pdfBytes: session.pdfBytes || null,
+      pdfPageNum: session.pdfPageNum || 1,
+      pdfScale: session.pdfScale || 1.2,
+      pdfAnnotations: session.pdfAnnotations || {},
+    });
+  },
+
+  deleteSession: async (id) => {
+    await deleteSessionFromDB(id);
+    const remaining = await listSessionsFromDB();
+    if (remaining.length === 0) {
+      await get().createNewSession('Phiên học 1');
+      return;
+    }
+    if (get().activeSessionId === id) {
+      await get().switchSession(remaining[0].id);
+    }
+    set({ sessions: remaining });
+  },
+
+  renameSession: (name) => {
+    set({ sessionName: name });
+    scheduleSave(get);
+  },
+
+  setPaneView: (side, nextView) => {
     set((state) => {
       if (side === 'left') {
         if (state.leftView === nextView) return state;
-        // Singleton constraint: swap if rightView already has nextView
         if (state.rightView === nextView) {
           return { leftView: nextView, rightView: state.leftView };
         }
@@ -58,18 +303,24 @@ export const useBoardStore = create<BoardState>((set) => ({
         }
         return { rightView: nextView };
       }
-    }),
+    });
+    scheduleSave(get);
+  },
 
-  setPreset: (left, right) =>
+  setPreset: (left, right) => {
     set((state) => {
       if (left === right) return state;
       return { leftView: left, rightView: right, spotlight: null };
-    }),
+    });
+    scheduleSave(get);
+  },
 
-  toggleDirection: () =>
+  toggleDirection: () => {
     set((state) => ({
       direction: state.direction === 'horizontal' ? 'vertical' : 'horizontal',
-    })),
+    }));
+    scheduleSave(get);
+  },
 
   toggleSpotlight: (side) =>
     set((state) => ({
@@ -80,19 +331,75 @@ export const useBoardStore = create<BoardState>((set) => ({
   setColor: (color) => set({ color }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
 
-  sendSnapshotToNote: (dataUrl) =>
+  setNoteBg: (noteBg) => {
+    set({ noteBg });
+    scheduleSave(get);
+  },
+
+  setNoteStrokes: (updater) => {
+    set((state) => ({
+      noteStrokes: typeof updater === 'function' ? updater(state.noteStrokes) : updater,
+    }));
+    scheduleSave(get);
+  },
+
+  setNoteStickies: (updater) => {
+    set((state) => ({
+      noteStickies:
+        typeof updater === 'function' ? updater(state.noteStickies) : updater,
+    }));
+    scheduleSave(get);
+  },
+
+  setNoteSnapshot: (noteSnapshot) => {
+    set({ noteSnapshot });
+    scheduleSave(get);
+  },
+
+  sendSnapshotToNote: (dataUrl) => {
     set((state) => {
-      // Ensure Note is visible if possible, or just queue it for Note
       const noteVisible = state.leftView === 'note' || state.rightView === 'note';
       if (!noteVisible) {
         return {
-          pendingSnapshot: dataUrl,
+          noteSnapshot: dataUrl,
           rightView: state.leftView === 'camera' ? 'note' : state.rightView,
           leftView: state.rightView === 'camera' ? 'note' : state.leftView,
         };
       }
-      return { pendingSnapshot: dataUrl };
-    }),
+      return { noteSnapshot: dataUrl };
+    });
+    scheduleSave(get);
+  },
 
-  consumeSnapshot: () => set({ pendingSnapshot: null }),
+  setPdfDocumentData: (pdfFileName, pdfBytes) => {
+    set({
+      pdfFileName,
+      pdfBytes,
+      pdfPageNum: 1,
+      pdfAnnotations: {},
+    });
+    scheduleSave(get);
+  },
+
+  setPdfPageNum: (page) => {
+    set((state) => ({
+      pdfPageNum: typeof page === 'function' ? page(state.pdfPageNum) : page,
+    }));
+    scheduleSave(get);
+  },
+
+  setPdfScale: (scale) => {
+    set((state) => ({
+      pdfScale: typeof scale === 'function' ? scale(state.pdfScale) : scale,
+    }));
+    scheduleSave(get);
+  },
+
+  setPdfAnnotations: (updater) => {
+    set((state) => ({
+      pdfAnnotations:
+        typeof updater === 'function' ? updater(state.pdfAnnotations) : updater,
+    }));
+    scheduleSave(get);
+  },
 }));

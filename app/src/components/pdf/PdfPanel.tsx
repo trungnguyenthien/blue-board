@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import katex from 'katex';
+import html2canvas from 'html2canvas';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -11,6 +12,9 @@ import {
   ZoomOut,
   Download,
   Undo2,
+  Minus,
+  Plus,
+  X,
 } from 'lucide-react';
 import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
@@ -45,8 +49,18 @@ export const PdfPanel: React.FC = () => {
   } = useBoardStore();
 
   const [pdfMathItems, setPdfMathItems] = useState<
-    Record<number, { id: string; x: number; y: number; latex: string; fontSize: number }[]>
+    Record<
+      number,
+      { id: string; x: number; y: number; latex: string; fontSize: number; color?: string }[]
+    >
   >({});
+  const pdfMathDragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
@@ -688,6 +702,55 @@ export const PdfPanel: React.FC = () => {
       }
     }
 
+    // Embed math formulas into PDF pages
+    for (const [pStr, items] of Object.entries(pdfMathItems)) {
+      const pIdx = Number(pStr) - 1;
+      const page = pages[pIdx];
+      if (!page) continue;
+      const { width, height } = page.getSize();
+
+      for (const m of items) {
+        let html = '';
+        try {
+          html = katex.renderToString(m.latex, { throwOnError: false, displayMode: true });
+        } catch {
+          html = m.latex;
+        }
+        const temp = document.createElement('div');
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        temp.style.top = '0';
+        temp.style.fontSize = `${m.fontSize}px`;
+        temp.style.color = m.color || '#0f172a';
+        temp.style.padding = '6px 12px';
+        temp.style.display = 'inline-block';
+        temp.innerHTML = html;
+        document.body.appendChild(temp);
+        try {
+          const mathCanvas = await html2canvas(temp, {
+            backgroundColor: null,
+            scale: 2,
+          });
+          const pngUrl = mathCanvas.toDataURL('image/png');
+          const pngBytes = await fetch(pngUrl).then((r) => r.arrayBuffer());
+          const pngImage = await outDoc.embedPng(pngBytes);
+          const scaleFactor = width / Math.max(1, pageSize.width || width);
+          const drawW = (mathCanvas.width / 2) * scaleFactor;
+          const drawH = (mathCanvas.height / 2) * scaleFactor;
+          page.drawImage(pngImage, {
+            x: m.x * width,
+            y: height - m.y * height - drawH,
+            width: drawW,
+            height: drawH,
+          });
+        } catch {
+          // ignore
+        } finally {
+          document.body.removeChild(temp);
+        }
+      }
+    }
+
     const saved = await outDoc.save();
     const blob = new Blob([new Uint8Array(saved)], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
@@ -855,19 +918,116 @@ export const PdfPanel: React.FC = () => {
                   left: `${m.x * 100}%`,
                   top: `${m.y * 100}%`,
                   fontSize: `${m.fontSize}px`,
+                  color: m.color || '#0f172a',
                 }}
-                onDoubleClick={() =>
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  pdfMathDragRef.current = {
+                    id: m.id,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: m.x,
+                    origY: m.y,
+                  };
+                }}
+                onPointerMove={(e) => {
+                  if (!pdfMathDragRef.current || pdfMathDragRef.current.id !== m.id) return;
+                  if (pageSize.width === 0 || pageSize.height === 0) return;
+                  const dx = (e.clientX - pdfMathDragRef.current.startX) / pageSize.width;
+                  const dy = (e.clientY - pdfMathDragRef.current.startY) / pageSize.height;
                   setPdfMathItems((prev) => ({
                     ...prev,
-                    [pageNum]: (prev[pageNum] || []).filter((item) => item.id !== m.id),
-                  }))
-                }
-                title="Nhấn đúp để xóa công thức"
-                className="absolute text-slate-900 pointer-events-auto cursor-pointer select-none px-1.5 py-0.5 rounded hover:bg-indigo-500/15"
-                dangerouslySetInnerHTML={{
-                  __html: katex.renderToString(m.latex, { throwOnError: false, displayMode: true }),
+                    [pageNum]: (prev[pageNum] || []).map((item) =>
+                      item.id === m.id
+                        ? {
+                            ...item,
+                            x: Math.max(0, Math.min(0.95, pdfMathDragRef.current!.origX + dx)),
+                            y: Math.max(0, Math.min(0.95, pdfMathDragRef.current!.origY + dy)),
+                          }
+                        : item
+                    ),
+                  }));
                 }}
-              />
+                onPointerUp={() => {
+                  pdfMathDragRef.current = null;
+                }}
+                title="Kéo để di chuyển"
+                className="group absolute px-3 py-1.5 rounded-lg border border-transparent hover:border-indigo-400/70 hover:bg-indigo-500/10 pointer-events-auto cursor-grab active:cursor-grabbing select-none"
+              >
+                <div
+                  className="pointer-events-none"
+                  dangerouslySetInnerHTML={{
+                    __html: katex.renderToString(m.latex, { throwOnError: false, displayMode: true }),
+                  }}
+                />
+                <div className="absolute -top-4 right-0 hidden group-hover:flex items-center gap-1 bg-slate-800 text-white rounded-md px-1.5 py-0.5 shadow text-[10px]">
+                  {['#0f172a', '#ffffff', '#3b82f6', '#ef4444', '#22c55e', '#eab308'].map((c) => (
+                    <button
+                      key={c}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() =>
+                        setPdfMathItems((prev) => ({
+                          ...prev,
+                          [pageNum]: (prev[pageNum] || []).map((item) =>
+                            item.id === m.id ? { ...item, color: c } : item
+                          ),
+                        }))
+                      }
+                      className={`w-3 h-3 rounded-full border cursor-pointer ${
+                        m.color === c ? 'ring-1 ring-blue-400 scale-110' : 'border-slate-500'
+                      }`}
+                      style={{ backgroundColor: c }}
+                      title="Đổi màu công thức"
+                    />
+                  ))}
+                  <div className="w-px h-3 bg-slate-600 mx-0.5" />
+                  <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() =>
+                      setPdfMathItems((prev) => ({
+                        ...prev,
+                        [pageNum]: (prev[pageNum] || []).map((item) =>
+                          item.id === m.id
+                            ? { ...item, fontSize: Math.max(12, item.fontSize - 2) }
+                            : item
+                        ),
+                      }))
+                    }
+                    className="p-0.5 hover:bg-slate-700 rounded cursor-pointer"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() =>
+                      setPdfMathItems((prev) => ({
+                        ...prev,
+                        [pageNum]: (prev[pageNum] || []).map((item) =>
+                          item.id === m.id
+                            ? { ...item, fontSize: Math.min(42, item.fontSize + 2) }
+                            : item
+                        ),
+                      }))
+                    }
+                    className="p-0.5 hover:bg-slate-700 rounded cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                  <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() =>
+                      setPdfMathItems((prev) => ({
+                        ...prev,
+                        [pageNum]: (prev[pageNum] || []).filter((item) => item.id !== m.id),
+                      }))
+                    }
+                    className="p-0.5 hover:bg-red-600 rounded cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
         )}

@@ -565,14 +565,14 @@ export const NotePanel: React.FC = () => {
   };
 
   const handleAddSticky = () => {
-    const offset = (stickies.length % 5) * 24;
+    const offset = (stickies.length % 5) * 25;
     setStickies((prev) => [
       ...prev,
       {
         id: `sticky-${Date.now()}`,
-        x: 32 + offset,
-        y: 32 + offset,
-        width: 224,
+        x: 30 + offset,
+        y: 30 + offset,
+        width: 225,
         text: '',
         fontSize: 14,
         patternId: STICKY_PATTERNS[prev.length % STICKY_PATTERNS.length].id,
@@ -599,11 +599,13 @@ export const NotePanel: React.FC = () => {
   const handleStickyDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current) return;
     const { id, startX, startY, origX, origY } = dragRef.current;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
+    const dx = (e.clientX - startX) / noteScale;
+    const dy = (e.clientY - startY) / noteScale;
+    const snappedX = Math.max(0, Math.round((origX + dx) / 5) * 5);
+    const snappedY = Math.max(0, Math.round((origY + dy) / 5) * 5);
     setStickies((prev) =>
       prev.map((s) =>
-        s.id === id ? { ...s, x: Math.max(0, origX + dx), y: Math.max(0, origY + dy) } : s
+        s.id === id ? { ...s, x: snappedX, y: snappedY } : s
       )
     );
   };
@@ -629,7 +631,8 @@ export const NotePanel: React.FC = () => {
   const handleStickyResizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!resizeRef.current) return;
     const { id, startX, origWidth } = resizeRef.current;
-    const nextWidth = Math.min(600, Math.max(160, origWidth + (e.clientX - startX)));
+    const rawWidth = origWidth + (e.clientX - startX) / noteScale;
+    const nextWidth = Math.min(600, Math.max(165, Math.round(rawWidth / 15) * 15));
     setStickies((prev) =>
       prev.map((s) => (s.id === id ? { ...s, width: nextWidth } : s))
     );

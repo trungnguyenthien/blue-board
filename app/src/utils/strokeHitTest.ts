@@ -98,3 +98,45 @@ export function hitTestStrokes(
 
   return -1;
 }
+
+/**
+ * Finds the best closed polygon hit by pointer `pt` for Fill tool.
+ * Prefers the smallest enclosing polygon (handles nested shapes accurately),
+ * then falls back to polygon edge hit.
+ */
+export function hitTestPolygon(
+  strokesPoints: Point[][],
+  pt: Point,
+  hitRadius = 12
+): number {
+  let bestIdx = -1;
+  let bestArea = Infinity;
+
+  // 1. Interior hit: pick smallest enclosing closed polygon (tie-break: topmost)
+  for (let i = strokesPoints.length - 1; i >= 0; i--) {
+    const pts = strokesPoints[i];
+    if (!isClosedPolygon(pts)) continue;
+    if (isPointInPolygon(pt, pts)) {
+      const { width, height } = getStrokeBounds(pts);
+      const area = width * height;
+      if (area < bestArea) {
+        bestArea = area;
+        bestIdx = i;
+      }
+    }
+  }
+  if (bestIdx !== -1) return bestIdx;
+
+  // 2. Fallback: edge hit on closed polygons (topmost first)
+  for (let i = strokesPoints.length - 1; i >= 0; i--) {
+    const pts = strokesPoints[i];
+    if (!isClosedPolygon(pts)) continue;
+    for (let j = 0; j < pts.length - 1; j++) {
+      if (pointToSegmentDist(pt, pts[j], pts[j + 1]) <= hitRadius) {
+        return i;
+      }
+    }
+  }
+
+  return -1;
+}

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
-import { hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
+import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -212,6 +212,8 @@ export const PdfPanel: React.FC = () => {
       const baseWidth = s.isHighlighter ? scaledWidth * 3 : scaledWidth;
       const baseAlpha = s.isHighlighter ? 0.35 : 1;
 
+      const isClosed = isClosedPolygon(pixelPts);
+
       ctx.save();
       ctx.beginPath();
       ctx.lineCap = 'round';
@@ -220,14 +222,25 @@ export const PdfPanel: React.FC = () => {
       for (let i = 1; i < pixelPts.length; i++) {
         ctx.lineTo(pixelPts[i].x, pixelPts[i].y);
       }
+      if (isClosed) {
+        ctx.closePath();
+      }
+
+      // Tô màu nền polygon nếu đã fill
+      if (s.fillColor && isClosed) {
+        ctx.fillStyle = s.fillColor;
+        ctx.globalAlpha = isHoveredBlinking && !blinkOn ? 0.08 : 0.35;
+        ctx.fill();
+      }
 
       if (isHoveredBlinking) {
         const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
         if (blinkOn) {
-          if (isClosedPolygon(pixelPts)) {
+          if (isClosed) {
             ctx.fillStyle = ctrlHeld
               ? 'rgba(239, 68, 68, 0.18)'
               : 'rgba(37, 99, 235, 0.16)';
+            ctx.globalAlpha = 1;
             ctx.fill();
           }
           ctx.shadowColor = flashColor;
@@ -416,6 +429,32 @@ export const PdfPanel: React.FC = () => {
     }
 
     if (tool === 'select') return;
+
+    if (tool === 'fill') {
+      if (pageSize.width > 0 && pageSize.height > 0) {
+        const list = annotations[pageNum] || [];
+        const pixelStrokes = list.map((s) =>
+          s.points.map((p) => ({ x: p.x * pageSize.width, y: p.y * pageSize.height }))
+        );
+        const hitIdx = hitTestPolygon(
+          pixelStrokes,
+          { x: pt.x * pageSize.width, y: pt.y * pageSize.height },
+          12
+        );
+        if (hitIdx !== -1) {
+          setAnnotations((prev) => ({
+            ...prev,
+            [pageNum]: (prev[pageNum] || []).map((s, i) =>
+              i === hitIdx
+                ? { ...s, fillColor: s.fillColor === color ? undefined : color }
+                : s
+            ),
+          }));
+        }
+      }
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
 
     if (tool === 'eraser') {
@@ -520,7 +559,11 @@ export const PdfPanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    currentStrokeRef.current.points.push(pt);
+    if (tool === 'line') {
+      currentStrokeRef.current.points = [currentStrokeRef.current.points[0], pt];
+    } else {
+      currentStrokeRef.current.points.push(pt);
+    }
     setAnnotations((prev) => {
       const list = prev[pageNum] || [];
       return {
@@ -573,6 +616,22 @@ export const PdfPanel: React.FC = () => {
         const c = hexToRgb(s.color);
         const thickness = (s.width / 800) * width * (s.isHighlighter ? 3 : 1);
         const opacity = s.isHighlighter ? 0.35 : 1;
+
+        if (s.fillColor && s.points.length >= 3) {
+          const svgPath =
+            s.points
+              .map(
+                (p, i) =>
+                  `${i === 0 ? 'M' : 'L'} ${(p.x * width).toFixed(2)} ${(p.y * height).toFixed(2)}`
+              )
+              .join(' ') + ' Z';
+          page.drawSvgPath(svgPath, {
+            x: 0,
+            y: height,
+            color: hexToRgb(s.fillColor),
+            opacity: 0.35,
+          });
+        }
 
         for (let i = 1; i < s.points.length; i++) {
           const p1 = s.points[i - 1];
@@ -709,6 +768,8 @@ export const PdfPanel: React.FC = () => {
                   ? 'cursor-eraser pointer-events-auto'
                   : tool === 'select'
                   ? 'pointer-events-none'
+                  : tool === 'fill'
+                  ? 'cursor-fill'
                   : 'cursor-pen'
               }`}
             />

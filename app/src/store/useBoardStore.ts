@@ -11,7 +11,7 @@ import {
 } from '../utils/sessionStorage';
 
 export type ViewType = 'pdf' | 'note' | 'camera';
-export type DrawTool = 'select' | 'pen' | 'highlighter' | 'eraser';
+export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'fill' | 'eraser';
 export type PaneSide = 'left' | 'right';
 export type NoteBg = 'plain' | 'grid' | 'ruled' | 'chalkboard';
 
@@ -20,6 +20,7 @@ export interface NoteStroke {
   color: string;
   width: number;
   isHighlighter: boolean;
+  fillColor?: string;
 }
 
 export interface StickyItem {
@@ -37,6 +38,7 @@ export interface NormalizedStroke {
   color: string;
   width: number;
   isHighlighter: boolean;
+  fillColor?: string;
 }
 
 interface BoardState {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MousePointer2, Pen, Highlighter, Eraser } from 'lucide-react';
+import { MousePointer2, Pen, Highlighter, PaintBucket, Eraser } from 'lucide-react';
 import { useBoardStore, type DrawTool } from '../../store/useBoardStore';
 
 const COLORS = [
@@ -25,6 +25,7 @@ export const FloatingToolbar: React.FC = () => {
     { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, label: 'Chọn / Cuộn' },
     { id: 'pen', icon: <Pen className="w-4 h-4" />, label: 'Bút viết' },
     { id: 'highlighter', icon: <Highlighter className="w-4 h-4" />, label: 'Bút nhớ' },
+    { id: 'fill', icon: <PaintBucket className="w-4 h-4" />, label: 'Tô màu hình (Fill)' },
     { id: 'eraser', icon: <Eraser className="w-4 h-4" />, label: 'Tẩy nét' },
   ];
 

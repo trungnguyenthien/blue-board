@@ -1,5 +1,5 @@
 import React from 'react';
-import { MousePointer2, Pen, Highlighter, Eraser } from 'lucide-react';
+import { MousePointer2, Pen, Minus, PaintBucket, Eraser } from 'lucide-react';
 import { useBoardStore, type DrawTool } from '../../store/useBoardStore';
 
 const COLORS = [
@@ -24,7 +24,8 @@ export const TopDrawToolbar: React.FC = () => {
   const tools: { id: DrawTool; icon: React.ReactNode; label: string }[] = [
     { id: 'select', icon: <MousePointer2 className="w-3.5 h-3.5" />, label: 'Chọn / Cuộn' },
     { id: 'pen', icon: <Pen className="w-3.5 h-3.5" />, label: 'Bút viết' },
-    { id: 'highlighter', icon: <Highlighter className="w-3.5 h-3.5" />, label: 'Bút nhớ' },
+    { id: 'line', icon: <Minus className="w-3.5 h-3.5 -rotate-45" />, label: 'Kẻ đường thẳng' },
+    { id: 'fill', icon: <PaintBucket className="w-3.5 h-3.5" />, label: 'Tô màu hình (Fill)' },
     { id: 'eraser', icon: <Eraser className="w-3.5 h-3.5" />, label: 'Tẩy nét' },
   ];
 

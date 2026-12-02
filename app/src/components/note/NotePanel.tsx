@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
-import { hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
+import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 interface StickyPattern {
   id: string;
@@ -154,6 +154,8 @@ export const NotePanel: React.FC = () => {
       const baseWidth = s.isHighlighter ? s.width * 3 : s.width;
       const baseAlpha = s.isHighlighter ? 0.35 : 1;
 
+      const isClosed = isClosedPolygon(s.points);
+
       ctx.save();
       ctx.beginPath();
       ctx.lineCap = 'round';
@@ -162,14 +164,25 @@ export const NotePanel: React.FC = () => {
       for (let i = 1; i < s.points.length; i++) {
         ctx.lineTo(s.points[i].x, s.points[i].y);
       }
+      if (isClosed) {
+        ctx.closePath();
+      }
+
+      // Tô màu nền polygon nếu đã fill
+      if (s.fillColor && isClosed) {
+        ctx.fillStyle = s.fillColor;
+        ctx.globalAlpha = isHoveredBlinking && !blinkOn ? 0.08 : 0.35;
+        ctx.fill();
+      }
 
       if (isHoveredBlinking) {
         const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
         if (blinkOn) {
-          if (isClosedPolygon(s.points)) {
+          if (isClosed) {
             ctx.fillStyle = ctrlHeld
               ? 'rgba(239, 68, 68, 0.18)'
               : 'rgba(37, 99, 235, 0.16)';
+            ctx.globalAlpha = 1;
             ctx.fill();
           }
           ctx.shadowColor = flashColor;
@@ -352,6 +365,25 @@ export const NotePanel: React.FC = () => {
     }
 
     if (tool === 'select') return;
+
+    if (tool === 'fill') {
+      const hitIdx = hitTestPolygon(
+        strokes.map((s) => s.points),
+        pt,
+        12
+      );
+      if (hitIdx !== -1) {
+        setStrokes((prev) =>
+          prev.map((s, i) =>
+            i === hitIdx
+              ? { ...s, fillColor: s.fillColor === color ? undefined : color }
+              : s
+          )
+        );
+      }
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
 
     if (tool === 'eraser') {
@@ -439,7 +471,11 @@ export const NotePanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    currentStrokeRef.current.points.push(pt);
+    if (tool === 'line') {
+      currentStrokeRef.current.points = [currentStrokeRef.current.points[0], pt];
+    } else {
+      currentStrokeRef.current.points.push(pt);
+    }
     setStrokes((prev) => [...prev.slice(0, -1), { ...currentStrokeRef.current! }]);
   };
 
@@ -645,7 +681,7 @@ export const NotePanel: React.FC = () => {
         const x = sticky.x;
         const y = sticky.y;
         const w = sticky.width || 224;
-        const borderWidth = 2;
+        const borderWidth = 0.75;
         const padding = 10; // Tailwind p-2.5
         const fontSize = sticky.fontSize || 14;
         const lineHeight = fontSize * 1.375; // Tailwind leading-snug
@@ -842,6 +878,8 @@ export const NotePanel: React.FC = () => {
               ? 'cursor-eraser'
               : tool === 'select'
               ? 'cursor-default'
+              : tool === 'fill'
+              ? 'cursor-fill'
               : 'cursor-pen'
           }`}
         />
@@ -864,7 +902,7 @@ export const NotePanel: React.FC = () => {
                 color: pattern.text,
                 borderColor: pattern.border,
               }}
-              className="group absolute rounded-lg border-2 shadow-md flex flex-col overflow-hidden"
+              className="group absolute rounded-lg border-[0.5px] shadow-md flex flex-col overflow-hidden"
             >
               {/* Drag Handle & Controls */}
               <div

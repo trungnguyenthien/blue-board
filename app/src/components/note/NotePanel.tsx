@@ -700,35 +700,39 @@ export const NotePanel: React.FC = () => {
         );
         const h = contentHeight + borderWidth * 2;
 
-        // Nền sticky + đổ bóng (shadow-md)
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 4;
-        ctx.fillStyle = pattern.bg;
-        drawRoundedRect(ctx, x, y, w, h, 8);
-        ctx.fill();
-        ctx.restore();
+        const isNoBg = Boolean(sticky.noBg);
 
-        // Viền sticky (border-2)
-        ctx.strokeStyle = pattern.border;
-        ctx.lineWidth = borderWidth;
-        drawRoundedRect(
-          ctx,
-          x + borderWidth / 2,
-          y + borderWidth / 2,
-          w - borderWidth,
-          h - borderWidth,
-          8
-        );
-        ctx.stroke();
+        if (!isNoBg) {
+          // Nền sticky + đổ bóng (shadow-md)
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.14)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 4;
+          ctx.fillStyle = pattern.bg;
+          drawRoundedRect(ctx, x, y, w, h, 8);
+          ctx.fill();
+          ctx.restore();
+
+          // Viền sticky
+          ctx.strokeStyle = pattern.border;
+          ctx.lineWidth = borderWidth;
+          drawRoundedRect(
+            ctx,
+            x + borderWidth / 2,
+            y + borderWidth / 2,
+            w - borderWidth,
+            h - borderWidth,
+            8
+          );
+          ctx.stroke();
+        }
 
         // Clip nội dung chữ bên trong khung sticky
         drawRoundedRect(ctx, x + borderWidth, y + borderWidth, w - borderWidth * 2, h - borderWidth * 2, 6);
         ctx.clip();
 
-        ctx.fillStyle = pattern.text;
+        ctx.fillStyle = isNoBg ? pattern.border : pattern.text;
         const textStartX = x + borderWidth + padding;
         let textY = y + borderWidth + padding;
         for (const line of wrappedLines) {
@@ -890,6 +894,7 @@ export const NotePanel: React.FC = () => {
             STICKY_PATTERNS.find((p) => p.id === sticky.patternId) ||
             STICKY_PATTERNS[0];
           const isDragging = draggingStickyId === sticky.id;
+          const isNoBg = Boolean(sticky.noBg);
 
           return (
             <div
@@ -898,11 +903,18 @@ export const NotePanel: React.FC = () => {
                 left: sticky.x,
                 top: sticky.y,
                 width: sticky.width || 224,
-                backgroundColor: pattern.bg,
-                color: pattern.text,
-                borderColor: pattern.border,
+                ['--sticky-bg' as string]: pattern.bg,
+                ['--sticky-border' as string]: pattern.border,
+                ['--sticky-text' as string]: pattern.text,
+                ['--no-bg-text' as string]: pattern.border,
               }}
-              className="group absolute rounded-lg border-[0.5px] shadow-md flex flex-col overflow-hidden"
+              className={`group absolute rounded-lg flex flex-col overflow-hidden transition-colors border-[0.5px] ${
+                isNoBg
+                  ? isDragging
+                    ? 'bg-[var(--sticky-bg)] border-[var(--sticky-border)] text-[var(--sticky-text)] shadow-md'
+                    : 'bg-transparent border-transparent text-[var(--no-bg-text)] shadow-none hover:bg-[var(--sticky-bg)] hover:border-[var(--sticky-border)] hover:text-[var(--sticky-text)] hover:shadow-md focus-within:bg-[var(--sticky-bg)] focus-within:border-[var(--sticky-border)] focus-within:text-[var(--sticky-text)] focus-within:shadow-md'
+                  : 'bg-[var(--sticky-bg)] border-[var(--sticky-border)] text-[var(--sticky-text)] shadow-md'
+              }`}
             >
               {/* Drag Handle & Controls */}
               <div
@@ -938,6 +950,28 @@ export const NotePanel: React.FC = () => {
                       style={{ backgroundColor: p.bg, borderColor: p.border }}
                     />
                   ))}
+                  {/* Toggle No-Background mode */}
+                  <button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() =>
+                      setStickies((prev) =>
+                        prev.map((item) =>
+                          item.id === sticky.id ? { ...item, noBg: !item.noBg } : item
+                        )
+                      )
+                    }
+                    title={isNoBg ? 'Tắt chế độ ẩn nền' : 'Ẩn nền khi không focus'}
+                    className={`w-3.5 h-3.5 rounded-full border cursor-pointer ml-0.5 ${
+                      isNoBg
+                        ? 'ring-2 ring-blue-500 scale-110 border-red-500'
+                        : 'border-slate-400 opacity-75 hover:opacity-100'
+                    }`}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      backgroundImage:
+                        'linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%)',
+                    }}
+                  />
                 </div>
 
                 {/* Font Size & Delete */}
@@ -1004,7 +1038,7 @@ export const NotePanel: React.FC = () => {
                   )
                 }
                 placeholder="Ghi chú..."
-                style={{ fontSize: `${sticky.fontSize}px`, color: pattern.text }}
+                style={{ fontSize: `${sticky.fontSize}px`, color: 'inherit' }}
                 className="w-full p-2.5 bg-transparent resize-none overflow-hidden outline-none leading-snug placeholder:opacity-50"
               />
 

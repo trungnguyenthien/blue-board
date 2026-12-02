@@ -31,6 +31,7 @@ export interface StickyItem {
   text: string;
   fontSize: number;
   patternId: string;
+  noBg?: boolean;
 }
 
 export interface NormalizedStroke {

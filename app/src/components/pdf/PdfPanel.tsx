@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import katex from 'katex';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -39,7 +40,13 @@ export const PdfPanel: React.FC = () => {
     setPdfPageNum: setPageNum,
     setPdfScale: setScale,
     setPdfAnnotations: setAnnotations,
+    pendingMathLatex,
+    setPendingMathLatex,
   } = useBoardStore();
+
+  const [pdfMathItems, setPdfMathItems] = useState<
+    Record<number, { id: string; x: number; y: number; latex: string; fontSize: number }[]>
+  >({});
 
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState<number>(0);
@@ -57,6 +64,10 @@ export const PdfPanel: React.FC = () => {
   const [blinkOn, setBlinkOn] = useState(true);
   const [shiftHeld, setShiftHeld] = useState(false);
   const [ctrlHeld, setCtrlHeld] = useState(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
   const pageContextRef = useRef({ annotations, pageNum, pageSize });
   useEffect(() => {
@@ -79,6 +90,19 @@ export const PdfPanel: React.FC = () => {
       const nextCtrl = e.ctrlKey || e.metaKey;
       setShiftHeld(nextShift);
       setCtrlHeld(nextCtrl);
+      if (e.code === 'Space') {
+        if (e.type === 'keydown') {
+          const tag = (document.activeElement as HTMLElement | null)?.tagName;
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+            e.preventDefault();
+            setSpaceHeld(true);
+          }
+        } else {
+          setSpaceHeld(false);
+          setIsPanning(false);
+          panRef.current = null;
+        }
+      }
       if (!nextShift && !nextCtrl) {
         setHoveredStrokeIdx(null);
         setBlinkOn(true);
@@ -348,6 +372,23 @@ export const PdfPanel: React.FC = () => {
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!pdfDoc) return;
     const pt = getNormPoint(e);
+    if (pendingMathLatex) {
+      setPdfMathItems((prev) => ({
+        ...prev,
+        [pageNum]: [
+          ...(prev[pageNum] || []),
+          {
+            id: `pdf-math-${Date.now()}`,
+            x: pt.x,
+            y: pt.y,
+            latex: pendingMathLatex,
+            fontSize: 18,
+          },
+        ],
+      }));
+      setPendingMathLatex(null);
+      return;
+    }
     const isCtrlEraser = e.ctrlKey || e.metaKey;
 
     if (e.shiftKey) {
@@ -737,7 +778,36 @@ export const PdfPanel: React.FC = () => {
       </div>
 
       {/* PDF Viewport */}
-      <div className="flex-1 overflow-auto flex justify-center p-4">
+      <div
+        ref={viewportRef}
+        onPointerDown={(e) => {
+          if (!spaceHeld || !viewportRef.current) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setIsPanning(true);
+          panRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            scrollLeft: viewportRef.current.scrollLeft,
+            scrollTop: viewportRef.current.scrollTop,
+          };
+        }}
+        onPointerMove={(e) => {
+          if (!panRef.current || !viewportRef.current) return;
+          viewportRef.current.scrollLeft = panRef.current.scrollLeft - (e.clientX - panRef.current.startX);
+          viewportRef.current.scrollTop = panRef.current.scrollTop - (e.clientY - panRef.current.startY);
+        }}
+        onPointerUp={() => {
+          if (panRef.current) {
+            panRef.current = null;
+            setIsPanning(false);
+          }
+        }}
+        className={`flex-1 overflow-auto p-4 ${
+          spaceHeld ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+        }`}
+      >
         {!pdfDoc ? (
           <div className="self-center text-center text-slate-500 max-w-xs">
             <FileUp className="w-10 h-10 mx-auto mb-2 text-slate-400" />
@@ -749,7 +819,7 @@ export const PdfPanel: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="relative shadow-lg bg-white h-fit">
+          <div className="relative shadow-lg bg-white h-fit w-fit mx-auto">
             <canvas ref={pdfCanvasRef} className="block" />
             <canvas
               ref={drawCanvasRef}
@@ -762,7 +832,11 @@ export const PdfPanel: React.FC = () => {
                 setHoveredStrokeIdx(null);
               }}
               className={`absolute inset-0 touch-none ${
-                shiftHeld
+                spaceHeld
+                  ? 'pointer-events-none'
+                  : pendingMathLatex
+                  ? 'cursor-crosshair pointer-events-auto'
+                  : shiftHeld
                   ? 'cursor-move pointer-events-auto'
                   : ctrlHeld || tool === 'eraser'
                   ? 'cursor-eraser pointer-events-auto'
@@ -773,6 +847,28 @@ export const PdfPanel: React.FC = () => {
                   : 'cursor-pen'
               }`}
             />
+            {/* Placed Math Formulas on PDF */}
+            {(pdfMathItems[pageNum] || []).map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  left: `${m.x * 100}%`,
+                  top: `${m.y * 100}%`,
+                  fontSize: `${m.fontSize}px`,
+                }}
+                onDoubleClick={() =>
+                  setPdfMathItems((prev) => ({
+                    ...prev,
+                    [pageNum]: (prev[pageNum] || []).filter((item) => item.id !== m.id),
+                  }))
+                }
+                title="Nhấn đúp để xóa công thức"
+                className="absolute text-slate-900 pointer-events-auto cursor-pointer select-none px-1.5 py-0.5 rounded hover:bg-indigo-500/15"
+                dangerouslySetInnerHTML={{
+                  __html: katex.renderToString(m.latex, { throwOnError: false, displayMode: true }),
+                }}
+              />
+            ))}
           </div>
         )}
       </div>

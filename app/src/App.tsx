@@ -1,26 +1,27 @@
 import { useEffect, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
 import { Columns2, Rows2, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { useBoardStore, type ViewType } from './store/useBoardStore';
 import { PaneHeader } from './components/layout/PaneHeader';
 import { TopDrawToolbar } from './components/layout/TopDrawToolbar';
+import { MathEditorModal } from './components/layout/MathEditorModal';
 import { NotePanel } from './components/note/NotePanel';
 import { PdfPanel } from './components/pdf/PdfPanel';
 import { CameraPanel } from './components/camera/CameraPanel';
 
 const PANE_SIZE_COOKIE = 'blue-board-left-pane-size';
+const PANE_RATIOS = [0, 30, 40, 50, 60, 70, 100];
 
 function getSavedPaneSize(): number {
   const match = document.cookie.match(new RegExp(`(?:^|; )${PANE_SIZE_COOKIE}=([^;]*)`));
   if (match) {
     const val = parseFloat(decodeURIComponent(match[1]));
-    if (!isNaN(val) && val >= 20 && val <= 80) return val;
+    if (PANE_RATIOS.includes(val)) return val;
   }
   return 50;
 }
 
 function savePaneSizeCookie(size: number) {
-  document.cookie = `${PANE_SIZE_COOKIE}=${encodeURIComponent(size.toFixed(2))}; max-age=31536000; path=/`;
+  document.cookie = `${PANE_SIZE_COOKIE}=${encodeURIComponent(size)}; max-age=31536000; path=/`;
 }
 
 const renderView = (view: ViewType) => {
@@ -53,7 +54,31 @@ export function App() {
   } = useBoardStore();
 
   const [showSessions, setShowSessions] = useState(false);
-  const [leftPaneSize] = useState<number>(() => getSavedPaneSize());
+  const [leftPaneSize, setLeftPaneSize] = useState<number>(() => getSavedPaneSize());
+
+  // ArrowLeft / ArrowRight to step through preset ratios
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        setLeftPaneSize((prev) => {
+          const idx = PANE_RATIOS.indexOf(prev);
+          const curIdx = idx === -1 ? 3 : idx;
+          const nextIdx =
+            e.key === 'ArrowLeft'
+              ? Math.max(0, curIdx - 1)
+              : Math.min(PANE_RATIOS.length - 1, curIdx + 1);
+          const next = PANE_RATIOS[nextIdx];
+          savePaneSizeCookie(next);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     initSession();
@@ -193,45 +218,50 @@ export function App() {
             </div>
           </div>
         ) : (
-          <Group
-            orientation={direction}
-            className="h-full w-full"
-            onLayoutChanged={(layout) => {
-              if (typeof layout.left === 'number') {
-                savePaneSizeCookie(layout.left);
-              }
-            }}
+          <div
+            className={`h-full w-full flex ${
+              direction === 'horizontal' ? 'flex-row' : 'flex-col'
+            }`}
           >
-            <Panel
-              id="left"
-              defaultSize={`${leftPaneSize}%`}
-              minSize="20%"
-              className="flex flex-col min-w-0 min-h-0"
-            >
-              <PaneHeader side="left" currentView={leftView} />
-              <div className="flex-1 min-h-0">{renderView(leftView)}</div>
-            </Panel>
+            {leftPaneSize > 0 && (
+              <div
+                style={
+                  direction === 'horizontal'
+                    ? { width: `${leftPaneSize}%` }
+                    : { height: `${leftPaneSize}%` }
+                }
+                className="flex flex-col min-w-0 min-h-0"
+              >
+                <PaneHeader side="left" currentView={leftView} />
+                <div className="flex-1 min-h-0">{renderView(leftView)}</div>
+              </div>
+            )}
 
-            <Separator
-              className={`${
-                direction === 'horizontal'
-                  ? 'w-1.5 cursor-col-resize'
-                  : 'h-1.5 cursor-row-resize'
-              } bg-slate-300 hover:bg-blue-500 transition-colors`}
-            />
+            {leftPaneSize > 0 && leftPaneSize < 100 && (
+              <div
+                className={`${
+                  direction === 'horizontal' ? 'w-1' : 'h-1'
+                } bg-slate-300 shrink-0`}
+              />
+            )}
 
-            <Panel
-              id="right"
-              defaultSize={`${100 - leftPaneSize}%`}
-              minSize="20%"
-              className="flex flex-col min-w-0 min-h-0"
-            >
-              <PaneHeader side="right" currentView={rightView} />
-              <div className="flex-1 min-h-0">{renderView(rightView)}</div>
-            </Panel>
-          </Group>
+            {leftPaneSize < 100 && (
+              <div
+                style={
+                  direction === 'horizontal'
+                    ? { width: `${100 - leftPaneSize}%` }
+                    : { height: `${100 - leftPaneSize}%` }
+                }
+                className="flex flex-col min-w-0 min-h-0"
+              >
+                <PaneHeader side="right" currentView={rightView} />
+                <div className="flex-1 min-h-0">{renderView(rightView)}</div>
+              </div>
+            )}
+          </div>
         )}
       </main>
+      <MathEditorModal />
     </div>
   );
 }

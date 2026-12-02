@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { toCanvas } from 'html-to-image';
+import html2canvas from 'html2canvas';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, Sigma, ZoomIn, ZoomOut, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
@@ -38,6 +38,9 @@ export const NotePanel: React.FC = () => {
     setNoteStickies: setStickies,
     setNoteMathItems: setMathItems,
     setNoteSnapshot: setSnapshotImg,
+    pendingMathLatex,
+    setPendingMathLatex,
+    setMathModalOpen: setGlobalMathModalOpen,
   } = useBoardStore();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -49,6 +52,9 @@ export const NotePanel: React.FC = () => {
   const [blinkOn, setBlinkOn] = React.useState(true);
   const [shiftHeld, setShiftHeld] = React.useState(false);
   const [ctrlHeld, setCtrlHeld] = React.useState(false);
+  const [spaceHeld, setSpaceHeld] = React.useState(false);
+  const [isPanning, setIsPanning] = React.useState(false);
+  const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const [showGrid, setShowGrid] = React.useState(true);
   const [noteScale, setNoteScale] = React.useState(1);
   const A4_WIDTH = 794;
@@ -112,6 +118,19 @@ export const NotePanel: React.FC = () => {
       const nextCtrl = e.ctrlKey || e.metaKey;
       setShiftHeld(nextShift);
       setCtrlHeld(nextCtrl);
+      if (e.code === 'Space') {
+        if (e.type === 'keydown') {
+          const tag = (document.activeElement as HTMLElement | null)?.tagName;
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+            e.preventDefault();
+            setSpaceHeld(true);
+          }
+        } else {
+          setSpaceHeld(false);
+          setIsPanning(false);
+          panRef.current = null;
+        }
+      }
       if (!nextShift && !nextCtrl) {
         setHoveredStrokeIdx(null);
         setBlinkOn(true);
@@ -328,6 +347,20 @@ export const NotePanel: React.FC = () => {
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const pt = getPoint(e);
+    if (pendingMathLatex) {
+      setMathItems((prev) => [
+        ...prev,
+        {
+          id: `math-${Date.now()}`,
+          x: pt.x,
+          y: pt.y,
+          latex: pendingMathLatex,
+          fontSize: 20,
+        },
+      ]);
+      setPendingMathLatex(null);
+      return;
+    }
     const isCtrlEraser = e.ctrlKey || e.metaKey;
 
     // Shift held: Move or Resize strokes
@@ -782,12 +815,26 @@ export const NotePanel: React.FC = () => {
 
     const drawMathItems = async () => {
       for (const m of mathItems) {
-        const el = document.querySelector(`[data-math-id="${m.id}"]`) as HTMLElement | null;
-        if (!el) continue;
+        let html = '';
         try {
-          const mathCanvas = await toCanvas(el, {
-            backgroundColor: 'transparent',
-            pixelRatio: 2,
+          html = katex.renderToString(m.latex, { throwOnError: false, displayMode: true });
+        } catch {
+          html = m.latex;
+        }
+        const temp = document.createElement('div');
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        temp.style.top = '0';
+        temp.style.fontSize = `${m.fontSize}px`;
+        temp.style.color = m.color || (bg === 'black' ? '#ffffff' : '#0f172a');
+        temp.style.padding = '6px 12px';
+        temp.style.display = 'inline-block';
+        temp.innerHTML = html;
+        document.body.appendChild(temp);
+        try {
+          const mathCanvas = await html2canvas(temp, {
+            backgroundColor: null,
+            scale: 2,
           });
           ctx.drawImage(
             mathCanvas,
@@ -797,7 +844,9 @@ export const NotePanel: React.FC = () => {
             mathCanvas.height / 2
           );
         } catch {
-          // ignore if element failed to capture
+          // ignore
+        } finally {
+          document.body.removeChild(temp);
         }
       }
     };
@@ -901,11 +950,7 @@ export const NotePanel: React.FC = () => {
             <StickyNote className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => {
-              setEditingMathId(null);
-              setMathInput('\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}');
-              setMathModalOpen(true);
-            }}
+            onClick={() => setGlobalMathModalOpen(true)}
             title="Chèn công thức toán học (LaTeX)"
             className="p-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer shadow-xs"
           >
@@ -983,14 +1028,40 @@ export const NotePanel: React.FC = () => {
       {/* Main A4 Scrollable Board Area */}
       <div
         ref={containerRef}
-        className="relative flex-1 min-h-0 overflow-auto bg-slate-200 p-4 flex justify-center items-start"
+        onPointerDown={(e) => {
+          if (!spaceHeld || !containerRef.current) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setIsPanning(true);
+          panRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            scrollLeft: containerRef.current.scrollLeft,
+            scrollTop: containerRef.current.scrollTop,
+          };
+        }}
+        onPointerMove={(e) => {
+          if (!panRef.current || !containerRef.current) return;
+          containerRef.current.scrollLeft = panRef.current.scrollLeft - (e.clientX - panRef.current.startX);
+          containerRef.current.scrollTop = panRef.current.scrollTop - (e.clientY - panRef.current.startY);
+        }}
+        onPointerUp={() => {
+          if (panRef.current) {
+            panRef.current = null;
+            setIsPanning(false);
+          }
+        }}
+        className={`relative flex-1 min-h-0 overflow-auto bg-slate-200 p-4 ${
+          spaceHeld ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+        }`}
       >
         <div
           style={{
             width: boardWidth * noteScale,
             height: boardHeight * noteScale,
           }}
-          className="relative shrink-0 shadow-lg"
+          className="relative shrink-0 shadow-lg mx-auto"
         >
           <div
             style={{

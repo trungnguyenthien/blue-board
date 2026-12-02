@@ -69,6 +69,10 @@ interface BoardState {
   color: string;
   strokeWidth: number;
 
+  // Cross-module Math placement
+  mathModalOpen: boolean;
+  pendingMathLatex: string | null;
+
   // Note state (persisted)
   noteBg: NoteBg;
   noteStrokes: NoteStroke[];
@@ -98,6 +102,8 @@ interface BoardState {
   setTool: (tool: DrawTool) => void;
   setColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
+  setMathModalOpen: (open: boolean) => void;
+  setPendingMathLatex: (latex: string | null) => void;
 
   // Note actions
   setNoteBg: (bg: NoteBg) => void;
@@ -183,6 +189,9 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   color: '#1d4ed8',
   strokeWidth: 3,
 
+  mathModalOpen: false,
+  pendingMathLatex: null,
+
   noteBg: 'white',
   noteStrokes: [],
   noteStickies: [],
@@ -226,6 +235,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       noteBg: session.noteBg,
       noteStrokes: session.noteStrokes || [],
       noteStickies: session.noteStickies || [],
+      noteMathItems: session.noteMathItems || [],
       noteSnapshot: session.noteSnapshot || null,
       pdfFileName: session.pdfFileName || 'document.pdf',
       pdfBytes: session.pdfBytes || null,
@@ -255,6 +265,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       noteBg: fresh.noteBg,
       noteStrokes: [],
       noteStickies: [],
+      noteMathItems: [],
       noteSnapshot: null,
       pdfFileName: 'document.pdf',
       pdfBytes: null,
@@ -278,6 +289,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       noteBg: session.noteBg,
       noteStrokes: session.noteStrokes || [],
       noteStickies: session.noteStickies || [],
+      noteMathItems: session.noteMathItems || [],
       noteSnapshot: session.noteSnapshot || null,
       pdfFileName: session.pdfFileName || 'document.pdf',
       pdfBytes: session.pdfBytes || null,
@@ -347,6 +359,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setTool: (tool) => set({ tool }),
   setColor: (color) => set({ color }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
+  setMathModalOpen: (mathModalOpen) => set({ mathModalOpen }),
+  setPendingMathLatex: (pendingMathLatex) => set({ pendingMathLatex }),
 
   setNoteBg: (noteBg) => {
     set({ noteBg });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { MousePointer2, Pen, Minus, PaintBucket, Eraser } from 'lucide-react';
+import { MousePointer2, Pen, Minus, PaintBucket, Eraser, Sigma } from 'lucide-react';
 import { useBoardStore, type DrawTool } from '../../store/useBoardStore';
 
 const COLORS = [
@@ -18,7 +18,7 @@ const WIDTHS = [
 ];
 
 export const TopDrawToolbar: React.FC = () => {
-  const { tool, color, strokeWidth, setTool, setColor, setStrokeWidth } =
+  const { tool, color, strokeWidth, setTool, setColor, setStrokeWidth, setMathModalOpen } =
     useBoardStore();
 
   const tools: { id: DrawTool; icon: React.ReactNode; label: string }[] = [
@@ -47,6 +47,13 @@ export const TopDrawToolbar: React.FC = () => {
             {t.icon}
           </button>
         ))}
+        <button
+          onClick={() => setMathModalOpen(true)}
+          title="Chèn công thức toán học (LaTeX)"
+          className="p-1.5 rounded-lg text-indigo-300 hover:bg-indigo-600 hover:text-white transition-colors cursor-pointer"
+        >
+          <Sigma className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Color selection */}

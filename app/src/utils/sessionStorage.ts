@@ -18,6 +18,7 @@ export interface SessionData {
   noteBg: 'white' | 'black';
   noteStrokes: any[];
   noteStickies: any[];
+  noteMathItems?: any[];
   noteSnapshot: string | null;
 
   // PDF state

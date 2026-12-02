@@ -34,6 +34,14 @@ export interface StickyItem {
   noBg?: boolean;
 }
 
+export interface MathItem {
+  id: string;
+  x: number;
+  y: number;
+  latex: string;
+  fontSize: number;
+}
+
 export interface NormalizedStroke {
   points: { x: number; y: number }[];
   color: string;
@@ -64,6 +72,7 @@ interface BoardState {
   noteBg: NoteBg;
   noteStrokes: NoteStroke[];
   noteStickies: StickyItem[];
+  noteMathItems: MathItem[];
   noteSnapshot: string | null;
 
   // PDF state (persisted)
@@ -93,6 +102,7 @@ interface BoardState {
   setNoteBg: (bg: NoteBg) => void;
   setNoteStrokes: (updater: NoteStroke[] | ((prev: NoteStroke[]) => NoteStroke[])) => void;
   setNoteStickies: (updater: StickyItem[] | ((prev: StickyItem[]) => StickyItem[])) => void;
+  setNoteMathItems: (updater: MathItem[] | ((prev: MathItem[]) => MathItem[])) => void;
   setNoteSnapshot: (dataUrl: string | null) => void;
   sendSnapshotToNote: (dataUrl: string) => void;
 
@@ -124,6 +134,7 @@ function scheduleSave(get: () => BoardState) {
       noteBg: s.noteBg,
       noteStrokes: s.noteStrokes,
       noteStickies: s.noteStickies,
+      noteMathItems: s.noteMathItems,
       noteSnapshot: s.noteSnapshot,
       pdfFileName: s.pdfFileName,
       pdfBytes: s.pdfBytes,
@@ -147,6 +158,7 @@ const createDefaultSessionData = (id: string, name: string): SessionData => ({
   noteBg: 'white',
   noteStrokes: [],
   noteStickies: [],
+  noteMathItems: [],
   noteSnapshot: null,
   pdfFileName: 'document.pdf',
   pdfBytes: null,
@@ -173,6 +185,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   noteBg: 'white',
   noteStrokes: [],
   noteStickies: [],
+  noteMathItems: [],
   noteSnapshot: null,
 
   pdfFileName: 'document.pdf',
@@ -350,6 +363,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((state) => ({
       noteStickies:
         typeof updater === 'function' ? updater(state.noteStickies) : updater,
+    }));
+    scheduleSave(get);
+  },
+
+  setNoteMathItems: (updater) => {
+    set((state) => ({
+      noteMathItems:
+        typeof updater === 'function' ? updater(state.noteMathItems) : updater,
     }));
     scheduleSave(get);
   },

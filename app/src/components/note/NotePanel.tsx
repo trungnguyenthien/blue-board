@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { toCanvas } from 'html-to-image';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, Sigma, ZoomIn, ZoomOut, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
@@ -779,9 +780,32 @@ export const NotePanel: React.FC = () => {
       }
     };
 
-    const finishExport = () => {
+    const drawMathItems = async () => {
+      for (const m of mathItems) {
+        const el = document.querySelector(`[data-math-id="${m.id}"]`) as HTMLElement | null;
+        if (!el) continue;
+        try {
+          const mathCanvas = await toCanvas(el, {
+            backgroundColor: 'transparent',
+            pixelRatio: 2,
+          });
+          ctx.drawImage(
+            mathCanvas,
+            m.x,
+            m.y,
+            mathCanvas.width / 2,
+            mathCanvas.height / 2
+          );
+        } catch {
+          // ignore if element failed to capture
+        }
+      }
+    };
+
+    const finishExport = async () => {
       ctx.drawImage(canvas, 0, 0);
       drawStickies();
+      await drawMathItems();
 
       // Compute content bounding box to fit with 50px padding
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -1205,11 +1229,12 @@ export const NotePanel: React.FC = () => {
           return (
             <div
               key={m.id}
+              data-math-id={m.id}
               style={{
                 left: m.x,
                 top: m.y,
                 fontSize: `${m.fontSize}px`,
-                color: bg === 'black' ? '#ffffff' : '#0f172a',
+                color: m.color || (bg === 'black' ? '#ffffff' : '#0f172a'),
               }}
               onPointerDown={(e) => {
                 e.stopPropagation();
@@ -1249,7 +1274,24 @@ export const NotePanel: React.FC = () => {
                 className="pointer-events-none"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
-              <div className="absolute -top-3 right-0 hidden group-hover:flex items-center gap-0.5 bg-slate-800 text-white rounded-md px-1 py-0.5 shadow text-[10px]">
+              <div className="absolute -top-4 right-0 hidden group-hover:flex items-center gap-1 bg-slate-800 text-white rounded-md px-1.5 py-0.5 shadow text-[10px]">
+                {['#0f172a', '#ffffff', '#3b82f6', '#ef4444', '#22c55e', '#eab308'].map((c) => (
+                  <button
+                    key={c}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() =>
+                      setMathItems((prev) =>
+                        prev.map((item) => (item.id === m.id ? { ...item, color: c } : item))
+                      )
+                    }
+                    className={`w-3 h-3 rounded-full border cursor-pointer ${
+                      m.color === c ? 'ring-1 ring-blue-400 scale-110' : 'border-slate-500'
+                    }`}
+                    style={{ backgroundColor: c }}
+                    title="Đổi màu công thức"
+                  />
+                ))}
+                <div className="w-px h-3 bg-slate-600 mx-0.5" />
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() =>

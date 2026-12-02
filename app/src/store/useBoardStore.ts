@@ -40,6 +40,7 @@ export interface MathItem {
   y: number;
   latex: string;
   fontSize: number;
+  color?: string;
 }
 
 export interface NormalizedStroke {

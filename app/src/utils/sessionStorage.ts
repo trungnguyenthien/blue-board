@@ -15,7 +15,7 @@ export interface SessionData {
   direction: 'horizontal' | 'vertical';
 
   // Note state
-  noteBg: 'plain' | 'grid' | 'ruled' | 'chalkboard';
+  noteBg: 'white' | 'black';
   noteStrokes: any[];
   noteStickies: any[];
   noteSnapshot: string | null;

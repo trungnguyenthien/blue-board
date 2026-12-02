@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Trash2, Download, Undo2, StickyNote, Grid3X3, X, Minus, Plus } from 'lucide-react';
+import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 import { recognizeClosedShape } from '../../utils/shapeRecognition';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
@@ -44,6 +44,7 @@ export const NotePanel: React.FC = () => {
   const [blinkOn, setBlinkOn] = React.useState(true);
   const [shiftHeld, setShiftHeld] = React.useState(false);
   const [ctrlHeld, setCtrlHeld] = React.useState(false);
+  const [showGrid, setShowGrid] = React.useState(true);
   const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
   const strokesRef = useRef(strokes);
   useEffect(() => {
@@ -402,7 +403,7 @@ export const NotePanel: React.FC = () => {
     isDrawingRef.current = true;
     const newStroke: NoteStroke = {
       points: [pt],
-      color: bg === 'chalkboard' && color === '#0f172a' ? '#ffffff' : color,
+      color: bg === 'black' && color === '#0f172a' ? '#ffffff' : color,
       width: strokeWidth,
       isHighlighter: tool === 'highlighter',
     };
@@ -589,7 +590,7 @@ export const NotePanel: React.FC = () => {
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.fillStyle = bg === 'chalkboard' ? '#14532d' : '#ffffff';
+    ctx.fillStyle = bg === 'black' ? '#0f172a' : '#ffffff';
     ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
 
     const drawRoundedRect = (
@@ -772,23 +773,18 @@ export const NotePanel: React.FC = () => {
     }
   };
 
-  const bgStyle: React.CSSProperties =
-    bg === 'grid'
+  const bgStyle: React.CSSProperties = {
+    backgroundColor: bg === 'black' ? '#0f172a' : '#ffffff',
+    ...(showGrid
       ? {
           backgroundImage:
-            'linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
+            bg === 'black'
+              ? 'linear-gradient(to right, rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.1) 1px, transparent 1px)'
+              : 'linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
           backgroundSize: '24px 24px',
-          backgroundColor: '#ffffff',
         }
-      : bg === 'ruled'
-      ? {
-          backgroundImage: 'linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
-          backgroundSize: '100% 32px',
-          backgroundColor: '#ffffff',
-        }
-      : bg === 'chalkboard'
-      ? { backgroundColor: '#14532d' }
-      : { backgroundColor: '#ffffff' };
+      : {}),
+  };
 
   return (
     <div className="h-full w-full flex flex-col bg-white">
@@ -806,21 +802,23 @@ export const NotePanel: React.FC = () => {
 
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() =>
-              setBg(
-                bg === 'grid'
-                  ? 'ruled'
-                  : bg === 'ruled'
-                  ? 'chalkboard'
-                  : bg === 'chalkboard'
-                  ? 'plain'
-                  : 'grid'
-              )
-            }
-            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-200 cursor-pointer"
-            title={`Đổi nền bảng (hiện tại: ${bg})`}
+            onClick={() => setShowGrid((g) => !g)}
+            className={`p-1.5 rounded-md cursor-pointer ${
+              showGrid
+                ? 'bg-blue-100 text-blue-700'
+                : 'text-slate-600 hover:bg-slate-200'
+            }`}
+            title={showGrid ? 'Ẩn lưới ô vuông' : 'Hiện lưới ô vuông'}
           >
             <Grid3X3 className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            onClick={() => setBg(bg === 'white' ? 'black' : 'white')}
+            className="p-1.5 rounded-md text-slate-600 hover:bg-slate-200 cursor-pointer"
+            title={bg === 'white' ? 'Đổi nền sang Đen' : 'Đổi nền sang Trắng'}
+          >
+            {bg === 'white' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
           </button>
 
           <button

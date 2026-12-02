@@ -13,7 +13,7 @@ import {
 export type ViewType = 'pdf' | 'note' | 'camera';
 export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'fill' | 'eraser';
 export type PaneSide = 'left' | 'right';
-export type NoteBg = 'plain' | 'grid' | 'ruled' | 'chalkboard';
+export type NoteBg = 'white' | 'black';
 
 export interface NoteStroke {
   points: { x: number; y: number }[];
@@ -144,7 +144,7 @@ const createDefaultSessionData = (id: string, name: string): SessionData => ({
   leftView: 'pdf',
   rightView: 'note',
   direction: 'horizontal',
-  noteBg: 'grid',
+  noteBg: 'white',
   noteStrokes: [],
   noteStickies: [],
   noteSnapshot: null,
@@ -170,7 +170,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   color: '#1d4ed8',
   strokeWidth: 3,
 
-  noteBg: 'grid',
+  noteBg: 'white',
   noteStrokes: [],
   noteStickies: [],
   noteSnapshot: null,

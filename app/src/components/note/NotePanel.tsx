@@ -7,6 +7,9 @@ import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '
 import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
 import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
+import { drawShape3DOnCanvas, getStrokeBounds } from '../../utils/shapes3d';
+import { generateWavePoints } from '../../utils/waveGenerator';
+import { drawAxisOnCanvas } from '../../utils/axes';
 
 interface StickyPattern {
   id: string;
@@ -30,6 +33,10 @@ export const NotePanel: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
+    activeShape3D,
+    waveType,
+    waveCycles,
+    activeAxisConfig,
     noteBg: bg,
     noteStrokes: strokes,
     noteStickies: stickies,
@@ -48,6 +55,7 @@ export const NotePanel: React.FC = () => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NoteStroke | null>(null);
+  const shape3DStartRef = useRef<{ x: number; y: number } | null>(null);
   const [selectedIndices, setSelectedIndices] = React.useState<number[]>([]);
   const [marqueeBox, setMarqueeBox] = React.useState<{
     x1: number;
@@ -222,6 +230,31 @@ export const NotePanel: React.FC = () => {
       const isHoveredBlinking = activeHoveredIdx === idx;
       const baseWidth = s.isHighlighter ? s.width * 3 : s.width;
       const baseAlpha = s.isHighlighter ? 0.35 : 1;
+
+      if (s.shape3D) {
+        drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(s.points), {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          fillColor: s.fillColor,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
+
+      if (s.axisConfig) {
+        drawAxisOnCanvas(ctx, s.axisConfig, getStrokeBounds(s.points), {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
 
       const isClosed = isClosedPolygon(s.points);
 
@@ -506,9 +539,51 @@ export const NotePanel: React.FC = () => {
     e.currentTarget.setPointerCapture(e.pointerId);
 
     isDrawingRef.current = true;
+    const strokeColor = bg === 'black' && color === '#0f172a' ? '#ffffff' : color;
+    if (tool === 'shape3d') {
+      shape3DStartRef.current = pt;
+      const newStroke: NoteStroke = {
+        points: [pt, pt, pt, pt, pt],
+        color: strokeColor,
+        width: strokeWidth,
+        isHighlighter: false,
+        shape3D: activeShape3D,
+      };
+      currentStrokeRef.current = newStroke;
+      setStrokes((prev) => [...prev, newStroke]);
+      return;
+    }
+
+    if (tool === 'wave') {
+      shape3DStartRef.current = pt;
+      const newStroke: NoteStroke = {
+        points: [pt, pt],
+        color: strokeColor,
+        width: strokeWidth,
+        isHighlighter: false,
+      };
+      currentStrokeRef.current = newStroke;
+      setStrokes((prev) => [...prev, newStroke]);
+      return;
+    }
+
+    if (tool === 'axis') {
+      shape3DStartRef.current = pt;
+      const newStroke: NoteStroke = {
+        points: [pt, pt, pt, pt, pt],
+        color: strokeColor,
+        width: strokeWidth,
+        isHighlighter: false,
+        axisConfig: { ...activeAxisConfig },
+      };
+      currentStrokeRef.current = newStroke;
+      setStrokes((prev) => [...prev, newStroke]);
+      return;
+    }
+
     const newStroke: NoteStroke = {
       points: [pt],
-      color: bg === 'black' && color === '#0f172a' ? '#ffffff' : color,
+      color: strokeColor,
       width: strokeWidth,
       isHighlighter: tool === 'highlighter',
     };
@@ -583,7 +658,34 @@ export const NotePanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    if (tool === 'line') {
+    if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
+      const s = shape3DStartRef.current;
+      const minX = Math.min(s.x, pt.x);
+      const maxX = Math.max(s.x, pt.x);
+      const minY = Math.min(s.y, pt.y);
+      const maxY = Math.max(s.y, pt.y);
+      currentStrokeRef.current.points = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY },
+        { x: minX, y: minY },
+      ];
+    } else if (tool === 'wave' && shape3DStartRef.current) {
+      const s = shape3DStartRef.current;
+      const minX = Math.min(s.x, pt.x);
+      const maxX = Math.max(s.x, pt.x);
+      const minY = Math.min(s.y, pt.y);
+      const maxY = Math.max(s.y, pt.y);
+      currentStrokeRef.current.points = generateWavePoints(
+        waveType,
+        waveCycles,
+        minX,
+        minY,
+        Math.max(4, maxX - minX),
+        Math.max(4, maxY - minY)
+      );
+    } else if (tool === 'line') {
       const start = currentStrokeRef.current.points[0];
       currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
     } else {
@@ -622,7 +724,10 @@ export const NotePanel: React.FC = () => {
       currentStrokeRef.current &&
       tool !== 'eraser' &&
       tool !== 'line' &&
-      tool !== 'fill'
+      tool !== 'fill' &&
+      tool !== 'shape3d' &&
+      tool !== 'wave' &&
+      tool !== 'axis'
     ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
@@ -630,6 +735,7 @@ export const NotePanel: React.FC = () => {
         setStrokes((prev) => [...prev.slice(0, -1), updated]);
       }
     }
+    shape3DStartRef.current = null;
     isDrawingRef.current = false;
     currentStrokeRef.current = null;
   };
@@ -1197,6 +1303,8 @@ export const NotePanel: React.FC = () => {
               ? 'cursor-fill'
               : tool === 'line'
               ? 'cursor-ruler'
+              : tool === 'shape3d' || tool === 'wave' || tool === 'axis'
+              ? 'cursor-crosshair'
               : 'cursor-pen'
           }`}
         />

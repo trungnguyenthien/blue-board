@@ -20,6 +20,9 @@ import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore'
 import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
 import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
+import { drawShape3DOnCanvas, getShape3DGeometry, getStrokeBounds } from '../../utils/shapes3d';
+import { generateWavePoints } from '../../utils/waveGenerator';
+import { drawAxisOnCanvas, getAxisGeometry } from '../../utils/axes';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -37,6 +40,10 @@ export const PdfPanel: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
+    activeShape3D,
+    waveType,
+    waveCycles,
+    activeAxisConfig,
     pdfBytes,
     pdfFileName: fileName,
     pdfPageNum: pageNum,
@@ -75,6 +82,7 @@ export const PdfPanel: React.FC = () => {
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NormalizedStroke | null>(null);
+  const shape3DStartRef = useRef<{ x: number; y: number } | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [marqueeBox, setMarqueeBox] = useState<{
     x1: number;
@@ -267,6 +275,31 @@ export const PdfPanel: React.FC = () => {
       const scaledWidth = (s.width / 800) * pageSize.width;
       const baseWidth = s.isHighlighter ? scaledWidth * 3 : scaledWidth;
       const baseAlpha = s.isHighlighter ? 0.35 : 1;
+
+      if (s.shape3D) {
+        drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(pixelPts), {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          fillColor: s.fillColor,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
+
+      if (s.axisConfig) {
+        drawAxisOnCanvas(ctx, s.axisConfig, getStrokeBounds(pixelPts), {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
 
       const isClosed = isClosedPolygon(pixelPts);
 
@@ -567,6 +600,56 @@ export const PdfPanel: React.FC = () => {
     e.currentTarget.setPointerCapture(e.pointerId);
 
     isDrawingRef.current = true;
+    if (tool === 'shape3d') {
+      shape3DStartRef.current = pt;
+      const newStroke: NormalizedStroke = {
+        points: [pt, pt, pt, pt, pt],
+        color,
+        width: strokeWidth,
+        isHighlighter: false,
+        shape3D: activeShape3D,
+      };
+      currentStrokeRef.current = newStroke;
+      setAnnotations((prev) => ({
+        ...prev,
+        [pageNum]: [...(prev[pageNum] || []), newStroke],
+      }));
+      return;
+    }
+
+    if (tool === 'wave') {
+      shape3DStartRef.current = pt;
+      const newStroke: NormalizedStroke = {
+        points: [pt, pt],
+        color,
+        width: strokeWidth,
+        isHighlighter: false,
+      };
+      currentStrokeRef.current = newStroke;
+      setAnnotations((prev) => ({
+        ...prev,
+        [pageNum]: [...(prev[pageNum] || []), newStroke],
+      }));
+      return;
+    }
+
+    if (tool === 'axis') {
+      shape3DStartRef.current = pt;
+      const newStroke: NormalizedStroke = {
+        points: [pt, pt, pt, pt, pt],
+        color,
+        width: strokeWidth,
+        isHighlighter: false,
+        axisConfig: { ...activeAxisConfig },
+      };
+      currentStrokeRef.current = newStroke;
+      setAnnotations((prev) => ({
+        ...prev,
+        [pageNum]: [...(prev[pageNum] || []), newStroke],
+      }));
+      return;
+    }
+
     const newStroke: NormalizedStroke = {
       points: [pt],
       color,
@@ -660,7 +743,34 @@ export const PdfPanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    if (tool === 'line') {
+    if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
+      const s = shape3DStartRef.current;
+      const minX = Math.min(s.x, pt.x);
+      const maxX = Math.max(s.x, pt.x);
+      const minY = Math.min(s.y, pt.y);
+      const maxY = Math.max(s.y, pt.y);
+      currentStrokeRef.current.points = [
+        { x: minX, y: minY },
+        { x: maxX, y: minY },
+        { x: maxX, y: maxY },
+        { x: minX, y: maxY },
+        { x: minX, y: minY },
+      ];
+    } else if (tool === 'wave' && shape3DStartRef.current) {
+      const s = shape3DStartRef.current;
+      const minX = Math.min(s.x, pt.x);
+      const maxX = Math.max(s.x, pt.x);
+      const minY = Math.min(s.y, pt.y);
+      const maxY = Math.max(s.y, pt.y);
+      currentStrokeRef.current.points = generateWavePoints(
+        waveType,
+        waveCycles,
+        minX,
+        minY,
+        Math.max(0.005, maxX - minX),
+        Math.max(0.005, maxY - minY)
+      );
+    } else if (tool === 'line') {
       const start = currentStrokeRef.current.points[0];
       currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
     } else {
@@ -706,7 +816,10 @@ export const PdfPanel: React.FC = () => {
       currentStrokeRef.current &&
       tool !== 'eraser' &&
       tool !== 'line' &&
-      tool !== 'fill'
+      tool !== 'fill' &&
+      tool !== 'shape3d' &&
+      tool !== 'wave' &&
+      tool !== 'axis'
     ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
@@ -717,6 +830,7 @@ export const PdfPanel: React.FC = () => {
         });
       }
     }
+    shape3DStartRef.current = null;
     isDrawingRef.current = false;
     currentStrokeRef.current = null;
   };
@@ -745,6 +859,154 @@ export const PdfPanel: React.FC = () => {
         const c = hexToRgb(s.color);
         const thickness = (s.width / 800) * width * (s.isHighlighter ? 3 : 1);
         const opacity = s.isHighlighter ? 0.35 : 1;
+
+        if (s.shape3D) {
+          const bounds = getStrokeBounds(
+            s.points.map((p) => ({ x: p.x * width, y: p.y * height }))
+          );
+          if (bounds.width < 2 || bounds.height < 2) continue;
+          const geo = getShape3DGeometry(
+            s.shape3D,
+            bounds.minX,
+            bounds.minY,
+            bounds.width,
+            bounds.height
+          );
+          if (s.fillColor && geo.outline.length >= 3) {
+            const svgPath =
+              geo.outline
+                .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
+                .join(' ') + ' Z';
+            page.drawSvgPath(svgPath, {
+              x: 0,
+              y: height,
+              color: hexToRgb(s.fillColor),
+              opacity: 0.25,
+            });
+          }
+          for (const path of geo.paths) {
+            const pts = path.closed ? [...path.points, path.points[0]] : path.points;
+            for (let i = 1; i < pts.length; i++) {
+              const p1 = pts[i - 1];
+              const p2 = pts[i];
+              page.drawLine({
+                start: { x: p1.x, y: height - p1.y },
+                end: { x: p2.x, y: height - p2.y },
+                thickness: path.thin ? Math.max(0.6, thickness * 0.6) : thickness,
+                color: c,
+                opacity: path.dashed ? opacity * 0.72 : path.thin ? opacity * 0.85 : opacity,
+                dashArray: path.dashed ? [4, 4] : undefined,
+              });
+            }
+          }
+          if (geo.dots) {
+            for (const d of geo.dots) {
+              page.drawCircle({
+                x: d.x,
+                y: height - d.y,
+                size: Math.max(1.5, thickness * 0.9),
+                color: c,
+                opacity,
+              });
+            }
+          }
+          continue;
+        }
+
+        if (s.axisConfig) {
+          const bounds = getStrokeBounds(
+            s.points.map((p) => ({ x: p.x * width, y: p.y * height }))
+          );
+          if (bounds.width < 20 || bounds.height < 20) continue;
+          const geo = getAxisGeometry(
+            s.axisConfig,
+            bounds.minX,
+            bounds.minY,
+            bounds.width,
+            bounds.height
+          );
+          const safeText = (t: string) => t.replace(/π/g, 'pi').replace(/[^\x20-\x7E]/g, '');
+          const axisThickness = Math.max(0.5, thickness * 0.5);
+          const fontSize = Math.max(7, Math.min(11, Math.min(bounds.width, bounds.height) * 0.05));
+          const axisFontSize = Math.max(9, fontSize + 2);
+
+          for (const ray of geo.rays) {
+            if (ray.negEnd) {
+              page.drawLine({
+                start: { x: ray.start.x, y: height - ray.start.y },
+                end: { x: ray.negEnd.x, y: height - ray.negEnd.y },
+                thickness: axisThickness,
+                color: c,
+                opacity: opacity * 0.65,
+                dashArray: [4, 4],
+              });
+            }
+            page.drawLine({
+              start: { x: ray.start.x, y: height - ray.start.y },
+              end: { x: ray.end.x, y: height - ray.end.y },
+              thickness: axisThickness,
+              color: c,
+              opacity,
+            });
+            page.drawLine({
+              start: { x: ray.arrowLeft.x, y: height - ray.arrowLeft.y },
+              end: { x: ray.end.x, y: height - ray.end.y },
+              thickness: axisThickness,
+              color: c,
+              opacity,
+            });
+            page.drawLine({
+              start: { x: ray.end.x, y: height - ray.end.y },
+              end: { x: ray.arrowRight.x, y: height - ray.arrowRight.y },
+              thickness: axisThickness,
+              color: c,
+              opacity,
+            });
+            for (const tick of ray.ticks) {
+              page.drawLine({
+                start: { x: tick.p1.x, y: height - tick.p1.y },
+                end: { x: tick.p2.x, y: height - tick.p2.y },
+                thickness: Math.max(0.35, axisThickness * 0.65),
+                color: c,
+                opacity,
+              });
+              const txt = safeText(tick.text);
+              if (txt) {
+                page.drawText(txt, {
+                  x: tick.labelPos.x - txt.length * fontSize * 0.25,
+                  y: height - tick.labelPos.y - fontSize * 0.35,
+                  size: fontSize,
+                  color: c,
+                  opacity,
+                });
+              }
+            }
+            const rayLabel = safeText(ray.label);
+            page.drawText(rayLabel, {
+              x: ray.labelPos.x - rayLabel.length * axisFontSize * 0.24,
+              y: height - ray.labelPos.y - axisFontSize * 0.35,
+              size: axisFontSize,
+              color: c,
+              opacity,
+            });
+          }
+
+          page.drawCircle({
+            x: geo.origin.x,
+            y: height - geo.origin.y,
+            size: Math.max(1.5, thickness * 0.8),
+            color: c,
+            opacity,
+          });
+          page.drawText('O', {
+            x: geo.originLabelPos.x - axisFontSize * 0.3,
+            y: height - geo.originLabelPos.y - axisFontSize * 0.35,
+            size: axisFontSize,
+            color: c,
+            opacity,
+          });
+          continue;
+        }
 
         if (s.fillColor && s.points.length >= 3) {
           const svgPath =
@@ -994,6 +1256,8 @@ export const PdfPanel: React.FC = () => {
                   ? 'cursor-fill'
                   : tool === 'line'
                   ? 'cursor-ruler'
+                  : tool === 'shape3d' || tool === 'wave' || tool === 'axis'
+                  ? 'cursor-crosshair'
                   : 'cursor-pen'
               }`}
             />

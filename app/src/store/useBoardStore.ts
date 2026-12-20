@@ -10,8 +10,12 @@ import {
   type SessionMeta,
 } from '../utils/sessionStorage';
 
+import { type Shape3DType } from '../utils/shapes3d';
+import { type WaveType } from '../utils/waveGenerator';
+import { DEFAULT_AXIS_CONFIG, type AxisConfig } from '../utils/axes';
+
 export type ViewType = 'pdf' | 'note' | 'camera';
-export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'fill' | 'eraser';
+export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'shape3d' | 'wave' | 'axis' | 'fill' | 'eraser';
 export type PaneSide = 'left' | 'right';
 export type NoteBg = 'white' | 'black';
 
@@ -21,6 +25,8 @@ export interface NoteStroke {
   width: number;
   isHighlighter: boolean;
   fillColor?: string;
+  shape3D?: Shape3DType;
+  axisConfig?: AxisConfig;
 }
 
 export interface StickyItem {
@@ -49,6 +55,8 @@ export interface NormalizedStroke {
   width: number;
   isHighlighter: boolean;
   fillColor?: string;
+  shape3D?: Shape3DType;
+  axisConfig?: AxisConfig;
 }
 
 interface BoardState {
@@ -69,6 +77,10 @@ interface BoardState {
   color: string;
   strokeWidth: number;
   shapeRecognition: boolean;
+  activeShape3D: Shape3DType;
+  waveType: WaveType;
+  waveCycles: number;
+  activeAxisConfig: AxisConfig;
 
   // Cross-module Math placement
   mathModalOpen: boolean;
@@ -104,6 +116,10 @@ interface BoardState {
   setColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
   toggleShapeRecognition: () => void;
+  setActiveShape3D: (shape: Shape3DType) => void;
+  setWaveType: (waveType: WaveType) => void;
+  setWaveCycles: (cycles: number) => void;
+  setActiveAxisConfig: (partial: Partial<AxisConfig>) => void;
   setMathModalOpen: (open: boolean) => void;
   setPendingMathLatex: (latex: string | null) => void;
 
@@ -191,6 +207,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   color: '#1d4ed8',
   strokeWidth: 3,
   shapeRecognition: true,
+  activeShape3D: 'cuboid',
+  waveType: 'sin',
+  waveCycles: 2,
+  activeAxisConfig: DEFAULT_AXIS_CONFIG,
 
   mathModalOpen: false,
   pendingMathLatex: null,
@@ -364,6 +384,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
   toggleShapeRecognition: () =>
     set((state) => ({ shapeRecognition: !state.shapeRecognition })),
+  setActiveShape3D: (activeShape3D) => set({ activeShape3D }),
+  setWaveType: (waveType) => set({ waveType }),
+  setWaveCycles: (cycles) =>
+    set({ waveCycles: Number.isFinite(cycles) ? Math.min(20, Math.max(0.25, cycles)) : 2 }),
+  setActiveAxisConfig: (partial) =>
+    set((state) => ({
+      activeAxisConfig: { ...state.activeAxisConfig, ...partial },
+    })),
   setMathModalOpen: (mathModalOpen) => set({ mathModalOpen }),
   setPendingMathLatex: (pendingMathLatex) => set({ pendingMathLatex }),
 

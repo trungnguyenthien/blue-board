@@ -3,6 +3,29 @@ export interface Point {
   y: number;
 }
 
+/**
+ * Snaps a line's end point to 0°/90° (when within ~5°) or 45° increments (when forceSnap is true).
+ */
+export function snapLineEndpoint(start: Point, end: Point, forceSnap = false): Point {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const len = Math.hypot(dx, dy);
+  if (len === 0) return end;
+
+  const angle = Math.atan2(dy, dx);
+  const snapStep = forceSnap ? Math.PI / 4 : Math.PI / 2;
+  const threshold = forceSnap ? Math.PI / 4 : (5 * Math.PI) / 180; // 5 degrees auto-snap
+
+  const nearest = Math.round(angle / snapStep) * snapStep;
+  if (Math.abs(angle - nearest) <= threshold) {
+    return {
+      x: start.x + len * Math.cos(nearest),
+      y: start.y + len * Math.sin(nearest),
+    };
+  }
+  return end;
+}
+
 function dist(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }

@@ -68,6 +68,7 @@ interface BoardState {
   tool: DrawTool;
   color: string;
   strokeWidth: number;
+  shapeRecognition: boolean;
 
   // Cross-module Math placement
   mathModalOpen: boolean;
@@ -102,6 +103,7 @@ interface BoardState {
   setTool: (tool: DrawTool) => void;
   setColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
+  toggleShapeRecognition: () => void;
   setMathModalOpen: (open: boolean) => void;
   setPendingMathLatex: (latex: string | null) => void;
 
@@ -185,9 +187,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   direction: 'horizontal',
   spotlight: null,
 
-  tool: 'pen',
+  tool: 'select',
   color: '#1d4ed8',
   strokeWidth: 3,
+  shapeRecognition: true,
 
   mathModalOpen: false,
   pendingMathLatex: null,
@@ -359,11 +362,31 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setTool: (tool) => set({ tool }),
   setColor: (color) => set({ color }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
+  toggleShapeRecognition: () =>
+    set((state) => ({ shapeRecognition: !state.shapeRecognition })),
   setMathModalOpen: (mathModalOpen) => set({ mathModalOpen }),
   setPendingMathLatex: (pendingMathLatex) => set({ pendingMathLatex }),
 
   setNoteBg: (noteBg) => {
-    set({ noteBg });
+    set((state) => {
+      if (state.noteBg === noteBg) return state;
+      const swapBW = (c?: string) =>
+        c === '#0f172a' ? '#ffffff' : c === '#ffffff' ? '#0f172a' : c;
+
+      return {
+        noteBg,
+        color: swapBW(state.color) || state.color,
+        noteStrokes: state.noteStrokes.map((s) => ({
+          ...s,
+          color: swapBW(s.color) || s.color,
+          fillColor: swapBW((s as any).fillColor),
+        })),
+        noteMathItems: state.noteMathItems.map((m) => ({
+          ...m,
+          color: swapBW(m.color),
+        })),
+      };
+    });
     scheduleSave(get);
   },
 

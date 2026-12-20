@@ -4,7 +4,8 @@ import 'katex/dist/katex.min.css';
 import html2canvas from 'html2canvas';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, Sigma, ZoomIn, ZoomOut, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
-import { recognizeClosedShape } from '../../utils/shapeRecognition';
+import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
+import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 interface StickyPattern {
@@ -28,6 +29,7 @@ export const NotePanel: React.FC = () => {
     tool,
     color,
     strokeWidth,
+    shapeRecognition,
     noteBg: bg,
     noteStrokes: strokes,
     noteStickies: stickies,
@@ -40,18 +42,22 @@ export const NotePanel: React.FC = () => {
     setNoteSnapshot: setSnapshotImg,
     pendingMathLatex,
     setPendingMathLatex,
-    setMathModalOpen: setGlobalMathModalOpen,
   } = useBoardStore();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NoteStroke | null>(null);
-  const [selectedStrokeIdx, setSelectedStrokeIdx] = React.useState<number | null>(null);
+  const [selectedIndices, setSelectedIndices] = React.useState<number[]>([]);
+  const [marqueeBox, setMarqueeBox] = React.useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
   const [hoveredStrokeIdx, setHoveredStrokeIdx] = React.useState<number | null>(null);
   const [blinkOn, setBlinkOn] = React.useState(true);
   const [shiftHeld, setShiftHeld] = React.useState(false);
-  const [ctrlHeld, setCtrlHeld] = React.useState(false);
   const [spaceHeld, setSpaceHeld] = React.useState(false);
   const [isPanning, setIsPanning] = React.useState(false);
   const panRef = useRef<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
@@ -103,21 +109,30 @@ export const NotePanel: React.FC = () => {
   }, [strokes]);
   const strokeTransformRef = useRef<{
     mode: 'move' | 'resize';
-    idx: number;
+    indices: number[];
     startX: number;
     startY: number;
-    origPoints: { x: number; y: number }[];
+    origStrokes: Record<number, { x: number; y: number }[]>;
     origBox: { minX: number; minY: number; width: number; height: number };
   } | null>(null);
 
-  const activeHoveredIdx = shiftHeld || ctrlHeld ? hoveredStrokeIdx : null;
+  const isEraserMode = tool === 'eraser';
+  const activeHoveredIdx = shiftHeld || isEraserMode ? hoveredStrokeIdx : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const nextShift = e.shiftKey;
-      const nextCtrl = e.ctrlKey || e.metaKey;
       setShiftHeld(nextShift);
-      setCtrlHeld(nextCtrl);
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const tag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && selectedIndices.length > 0) {
+          e.preventDefault();
+          const delSet = new Set(selectedIndices);
+          setStrokes((prev) => prev.filter((_, i) => !delSet.has(i)));
+          setSelectedIndices([]);
+          return;
+        }
+      }
       if (e.code === 'Space') {
         if (e.type === 'keydown') {
           const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -131,7 +146,7 @@ export const NotePanel: React.FC = () => {
           panRef.current = null;
         }
       }
-      if (!nextShift && !nextCtrl) {
+      if (!nextShift && !isEraserMode) {
         setHoveredStrokeIdx(null);
         setBlinkOn(true);
       } else if (lastPointerRef.current) {
@@ -145,7 +160,6 @@ export const NotePanel: React.FC = () => {
     };
     const onBlur = () => {
       setShiftHeld(false);
-      setCtrlHeld(false);
       setHoveredStrokeIdx(null);
       setBlinkOn(true);
     };
@@ -157,7 +171,7 @@ export const NotePanel: React.FC = () => {
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);
     };
-  }, []);
+  }, [selectedIndices, setStrokes]);
 
   // Continuous blinking while hovering a line or polygon in Shift / Ctrl mode
   useEffect(() => {
@@ -231,10 +245,10 @@ export const NotePanel: React.FC = () => {
       }
 
       if (isHoveredBlinking) {
-        const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
+        const flashColor = isEraserMode ? '#ef4444' : '#2563eb';
         if (blinkOn) {
           if (isClosed) {
-            ctx.fillStyle = ctrlHeld
+            ctx.fillStyle = isEraserMode
               ? 'rgba(239, 68, 68, 0.18)'
               : 'rgba(37, 99, 235, 0.16)';
             ctx.globalAlpha = 1;
@@ -261,8 +275,9 @@ export const NotePanel: React.FC = () => {
       ctx.restore();
     }
 
-    // Draw center handles for all strokes & selection bounding box when Shift is held
+    // Draw center handles for all strokes & group selection bounding box when Shift is held
     if (shiftHeld) {
+      let gMinX = Infinity, gMaxX = -Infinity, gMinY = Infinity, gMaxY = -Infinity;
       for (let idx = 0; idx < strokes.length; idx++) {
         const pts = strokes[idx].points;
         if (pts.length === 0) continue;
@@ -275,20 +290,16 @@ export const NotePanel: React.FC = () => {
         }
         const cx = (minX + maxX) / 2;
         const cy = (minY + maxY) / 2;
-        const isSelected = idx === selectedStrokeIdx;
+        const isSelected = selectedIndices.includes(idx);
 
-        ctx.save();
         if (isSelected) {
-          ctx.strokeStyle = '#2563eb';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 4]);
-          ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
-          ctx.setLineDash([]);
-          ctx.fillStyle = '#2563eb';
-          ctx.fillRect(maxX + 2, maxY + 2, 10, 10);
+          if (minX < gMinX) gMinX = minX;
+          if (maxX > gMaxX) gMaxX = maxX;
+          if (minY < gMinY) gMinY = minY;
+          if (maxY > gMaxY) gMaxY = maxY;
         }
 
-        // Center point handle
+        ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, isSelected ? 7 : 5.5, 0, Math.PI * 2);
         ctx.fillStyle = isSelected ? '#2563eb' : '#ffffff';
@@ -298,10 +309,37 @@ export const NotePanel: React.FC = () => {
         ctx.stroke();
         ctx.restore();
       }
+
+      if (selectedIndices.length > 0 && gMinX !== Infinity) {
+        ctx.save();
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(gMinX - 6, gMinY - 6, gMaxX - gMinX + 12, gMaxY - gMinY + 12);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(gMaxX + 2, gMaxY + 2, 10, 10);
+        ctx.restore();
+      }
+
+      if (marqueeBox) {
+        const mx = Math.min(marqueeBox.x1, marqueeBox.x2);
+        const my = Math.min(marqueeBox.y1, marqueeBox.y2);
+        const mw = Math.abs(marqueeBox.x2 - marqueeBox.x1);
+        const mh = Math.abs(marqueeBox.y2 - marqueeBox.y1);
+        ctx.save();
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+        ctx.fillRect(mx, my, mw, mh);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(mx, my, mw, mh);
+        ctx.restore();
+      }
     }
 
     // Draw red X delete button at center of all strokes when Ctrl/Cmd is held
-    if (ctrlHeld) {
+    if (isEraserMode) {
       for (let idx = 0; idx < strokes.length; idx++) {
         const pts = strokes[idx].points;
         if (pts.length === 0) continue;
@@ -335,7 +373,7 @@ export const NotePanel: React.FC = () => {
 
   useEffect(() => {
     redraw();
-  }, [strokes, shiftHeld, ctrlHeld, selectedStrokeIdx, activeHoveredIdx, blinkOn]);
+  }, [strokes, shiftHeld, isEraserMode, selectedIndices, marqueeBox, activeHoveredIdx, blinkOn]);
 
   const getPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -361,28 +399,39 @@ export const NotePanel: React.FC = () => {
       setPendingMathLatex(null);
       return;
     }
-    const isCtrlEraser = e.ctrlKey || e.metaKey;
-
-    // Shift held: Move or Resize strokes
+    
+    // Shift held: Multi-select, Marquee, Group Move or Resize strokes
     if (e.shiftKey) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      // Check resize handle of currently selected stroke
-      if (selectedStrokeIdx !== null && strokes[selectedStrokeIdx]) {
-        const pts = strokes[selectedStrokeIdx].points;
+      const getGroupBox = (indices: number[]) => {
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
+        for (const i of indices) {
+          const s = strokes[i];
+          if (!s) continue;
+          for (const p of s.points) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
         }
+        return { minX, maxX, minY, maxY };
+      };
+
+      // Check resize handle of current group selection
+      if (selectedIndices.length > 0) {
+        const { minX, maxX, minY, maxY } = getGroupBox(selectedIndices);
         if (Math.abs(pt.x - (maxX + 7)) < 14 && Math.abs(pt.y - (maxY + 7)) < 14) {
+          const origStrokes: Record<number, { x: number; y: number }[]> = {};
+          for (const i of selectedIndices) {
+            if (strokes[i]) origStrokes[i] = strokes[i].points.map((p) => ({ ...p }));
+          }
           strokeTransformRef.current = {
             mode: 'resize',
-            idx: selectedStrokeIdx,
+            indices: selectedIndices,
             startX: pt.x,
             startY: pt.y,
-            origPoints: pts.map((p) => ({ ...p })),
+            origStrokes,
             origBox: { minX, minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) },
           };
           return;
@@ -396,30 +445,31 @@ export const NotePanel: React.FC = () => {
         16
       );
       if (hitIdx !== -1) {
-        setSelectedStrokeIdx(hitIdx);
-        const pts = strokes[hitIdx].points;
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
+        const nextSelected = selectedIndices.includes(hitIdx)
+          ? selectedIndices
+          : [...selectedIndices, hitIdx];
+        setSelectedIndices(nextSelected);
+        const { minX, maxX, minY, maxY } = getGroupBox(nextSelected);
+        const origStrokes: Record<number, { x: number; y: number }[]> = {};
+        for (const i of nextSelected) {
+          if (strokes[i]) origStrokes[i] = strokes[i].points.map((p) => ({ ...p }));
         }
         strokeTransformRef.current = {
           mode: 'move',
-          idx: hitIdx,
+          indices: nextSelected,
           startX: pt.x,
           startY: pt.y,
-          origPoints: pts.map((p) => ({ ...p })),
+          origStrokes,
           origBox: { minX, minY, width: Math.max(10, maxX - minX), height: Math.max(10, maxY - minY) },
         };
       } else {
-        setSelectedStrokeIdx(null);
+        // Start marquee selection box
+        setMarqueeBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
       }
       return;
     }
 
-    if (isCtrlEraser) {
+    if (isEraserMode) {
       const hitIdx = hitTestStrokes(
         strokes.map((s) => s.points),
         pt,
@@ -428,7 +478,7 @@ export const NotePanel: React.FC = () => {
       if (hitIdx !== -1) {
         setStrokes((prev) => prev.filter((_, i) => i !== hitIdx));
         setHoveredStrokeIdx(null);
-        setSelectedStrokeIdx((prev) => (prev === hitIdx ? null : prev));
+        setSelectedIndices((prev) => prev.filter((i) => i !== hitIdx));
       }
       return;
     }
@@ -455,19 +505,6 @@ export const NotePanel: React.FC = () => {
 
     e.currentTarget.setPointerCapture(e.pointerId);
 
-    if (tool === 'eraser') {
-      setStrokes((prev) =>
-        prev.filter(
-          (s) =>
-            !s.points.some(
-              (p) => Math.hypot(p.x - pt.x, p.y - pt.y) < Math.max(12, strokeWidth * 2)
-            )
-        )
-      );
-      isDrawingRef.current = true;
-      return;
-    }
-
     isDrawingRef.current = true;
     const newStroke: NoteStroke = {
       points: [pt],
@@ -483,13 +520,20 @@ export const NotePanel: React.FC = () => {
     const pt = getPoint(e);
     lastPointerRef.current = pt;
 
+    if (marqueeBox) {
+      setMarqueeBox((prev) => (prev ? { ...prev, x2: pt.x, y2: pt.y } : null));
+      return;
+    }
+
     if (strokeTransformRef.current) {
-      const { mode, idx, startX, startY, origPoints, origBox } = strokeTransformRef.current;
+      const { mode, indices, startX, startY, origStrokes, origBox } = strokeTransformRef.current;
       const dx = pt.x - startX;
       const dy = pt.y - startY;
+      const idxSet = new Set(indices);
       setStrokes((prev) =>
         prev.map((s, i) => {
-          if (i !== idx) return s;
+          if (!idxSet.has(i) || !origStrokes[i]) return s;
+          const origPoints = origStrokes[i];
           if (mode === 'move') {
             return { ...s, points: origPoints.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
           } else {
@@ -509,7 +553,7 @@ export const NotePanel: React.FC = () => {
     }
 
     if (!isDrawingRef.current) {
-      if (e.shiftKey || e.ctrlKey || e.metaKey || shiftHeld || ctrlHeld) {
+      if (e.shiftKey || shiftHeld || isEraserMode) {
         const hit = hitTestStrokes(
           strokes.map((s) => s.points),
           pt,
@@ -525,9 +569,8 @@ export const NotePanel: React.FC = () => {
       }
       return;
     }
-    const isCtrlEraser = e.ctrlKey || e.metaKey;
-
-    if (tool === 'eraser' || isCtrlEraser) {
+    
+    if (isEraserMode) {
       setStrokes((prev) =>
         prev.filter(
           (s) =>
@@ -541,7 +584,8 @@ export const NotePanel: React.FC = () => {
 
     if (!currentStrokeRef.current) return;
     if (tool === 'line') {
-      currentStrokeRef.current.points = [currentStrokeRef.current.points[0], pt];
+      const start = currentStrokeRef.current.points[0];
+      currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
     } else {
       currentStrokeRef.current.points.push(pt);
     }
@@ -549,11 +593,37 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerUp = () => {
+    if (marqueeBox) {
+      const mx1 = Math.min(marqueeBox.x1, marqueeBox.x2);
+      const mx2 = Math.max(marqueeBox.x1, marqueeBox.x2);
+      const my1 = Math.min(marqueeBox.y1, marqueeBox.y2);
+      const my2 = Math.max(marqueeBox.y1, marqueeBox.y2);
+      if (mx2 - mx1 < 6 && my2 - my1 < 6) {
+        setSelectedIndices([]);
+      } else {
+        const picked: number[] = [];
+        strokes.forEach((s, i) => {
+          if (s.points.some((p) => p.x >= mx1 && p.x <= mx2 && p.y >= my1 && p.y <= my2)) {
+            picked.push(i);
+          }
+        });
+        setSelectedIndices(picked);
+      }
+      setMarqueeBox(null);
+      return;
+    }
     if (strokeTransformRef.current) {
       strokeTransformRef.current = null;
       return;
     }
-    if (isDrawingRef.current && currentStrokeRef.current && tool !== 'eraser') {
+    if (
+      shapeRecognition &&
+      isDrawingRef.current &&
+      currentStrokeRef.current &&
+      tool !== 'eraser' &&
+      tool !== 'line' &&
+      tool !== 'fill'
+    ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
         const updated = { ...currentStrokeRef.current, points: snapped };
@@ -838,6 +908,11 @@ export const NotePanel: React.FC = () => {
           const mathCanvas = await html2canvas(temp, {
             backgroundColor: null,
             scale: 2,
+            onclone: (clonedDoc) => {
+              clonedDoc.querySelectorAll('.katex .frac-line').forEach((el) => {
+                (el as HTMLElement).style.transform = 'translateY(0.45em)';
+              });
+            },
           });
           ctx.drawImage(
             mathCanvas,
@@ -951,13 +1026,6 @@ export const NotePanel: React.FC = () => {
             className="p-1.5 rounded-md bg-amber-400 text-slate-900 hover:bg-amber-300 cursor-pointer shadow-xs"
           >
             <StickyNote className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setGlobalMathModalOpen(true)}
-            title="Chèn công thức toán học (LaTeX)"
-            className="p-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-500 cursor-pointer shadow-xs"
-          >
-            <Sigma className="w-3.5 h-3.5" />
           </button>
         </div>
 
@@ -1110,15 +1178,25 @@ export const NotePanel: React.FC = () => {
             lastPointerRef.current = null;
             setHoveredStrokeIdx(null);
           }}
+          style={{
+            cursor:
+              !spaceHeld && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
+                ? getColoredToolCursor(tool, color)
+                : undefined,
+          }}
           className={`w-full h-full touch-none ${
-            shiftHeld
+            spaceHeld
+              ? 'pointer-events-none'
+              : shiftHeld
               ? 'cursor-move'
-              : ctrlHeld || tool === 'eraser'
+              : isEraserMode
               ? 'cursor-eraser'
               : tool === 'select'
               ? 'cursor-default'
               : tool === 'fill'
               ? 'cursor-fill'
+              : tool === 'line'
+              ? 'cursor-ruler'
               : 'cursor-pen'
           }`}
         />
@@ -1349,7 +1427,7 @@ export const NotePanel: React.FC = () => {
                 dangerouslySetInnerHTML={{ __html: html }}
               />
               <div className="absolute -top-4 right-0 hidden group-hover:flex items-center gap-1 bg-slate-800 text-white rounded-md px-1.5 py-0.5 shadow text-[10px]">
-                {['#0f172a', '#ffffff', '#3b82f6', '#ef4444', '#22c55e', '#eab308'].map((c) => (
+                {['#0f172a', '#ffffff', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#ec4899'].map((c) => (
                   <button
                     key={c}
                     onPointerDown={(e) => e.stopPropagation()}

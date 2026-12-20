@@ -17,7 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
-import { recognizeClosedShape } from '../../utils/shapeRecognition';
+import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
+import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
@@ -35,6 +36,7 @@ export const PdfPanel: React.FC = () => {
     tool,
     color,
     strokeWidth,
+    shapeRecognition,
     pdfBytes,
     pdfFileName: fileName,
     pdfPageNum: pageNum,
@@ -73,11 +75,16 @@ export const PdfPanel: React.FC = () => {
   const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NormalizedStroke | null>(null);
-  const [selectedStrokeIdx, setSelectedStrokeIdx] = useState<number | null>(null);
+  const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
+  const [marqueeBox, setMarqueeBox] = useState<{
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+  } | null>(null);
   const [hoveredStrokeIdx, setHoveredStrokeIdx] = useState<number | null>(null);
   const [blinkOn, setBlinkOn] = useState(true);
   const [shiftHeld, setShiftHeld] = useState(false);
-  const [ctrlHeld, setCtrlHeld] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -89,21 +96,33 @@ export const PdfPanel: React.FC = () => {
   }, [annotations, pageNum, pageSize]);
   const strokeTransformRef = useRef<{
     mode: 'move' | 'resize';
-    idx: number;
+    indices: number[];
     startX: number;
     startY: number;
-    origPoints: { x: number; y: number }[];
+    origStrokes: Record<number, { x: number; y: number }[]>;
     origBox: { minX: number; minY: number; width: number; height: number };
   } | null>(null);
 
-  const activeHoveredIdx = shiftHeld || ctrlHeld ? hoveredStrokeIdx : null;
+  const isEraserMode = tool === 'eraser';
+  const activeHoveredIdx = shiftHeld || isEraserMode ? hoveredStrokeIdx : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const nextShift = e.shiftKey;
-      const nextCtrl = e.ctrlKey || e.metaKey;
       setShiftHeld(nextShift);
-      setCtrlHeld(nextCtrl);
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const tag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && selectedIndices.length > 0) {
+          e.preventDefault();
+          const delSet = new Set(selectedIndices);
+          setAnnotations((prev) => ({
+            ...prev,
+            [pageNum]: (prev[pageNum] || []).filter((_, i) => !delSet.has(i)),
+          }));
+          setSelectedIndices([]);
+          return;
+        }
+      }
       if (e.code === 'Space') {
         if (e.type === 'keydown') {
           const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -117,7 +136,7 @@ export const PdfPanel: React.FC = () => {
           panRef.current = null;
         }
       }
-      if (!nextShift && !nextCtrl) {
+      if (!nextShift && !isEraserMode) {
         setHoveredStrokeIdx(null);
         setBlinkOn(true);
       } else if (lastPointerRef.current) {
@@ -141,7 +160,6 @@ export const PdfPanel: React.FC = () => {
     };
     const onBlur = () => {
       setShiftHeld(false);
-      setCtrlHeld(false);
       setHoveredStrokeIdx(null);
       setBlinkOn(true);
     };
@@ -153,7 +171,7 @@ export const PdfPanel: React.FC = () => {
       window.removeEventListener('keyup', onKey);
       window.removeEventListener('blur', onBlur);
     };
-  }, []);
+  }, [selectedIndices, pageNum, setAnnotations]);
 
   // Continuous blinking while hovering a line or polygon in Shift / Ctrl mode
   useEffect(() => {
@@ -272,10 +290,10 @@ export const PdfPanel: React.FC = () => {
       }
 
       if (isHoveredBlinking) {
-        const flashColor = ctrlHeld ? '#ef4444' : '#2563eb';
+        const flashColor = isEraserMode ? '#ef4444' : '#2563eb';
         if (blinkOn) {
           if (isClosed) {
-            ctx.fillStyle = ctrlHeld
+            ctx.fillStyle = isEraserMode
               ? 'rgba(239, 68, 68, 0.18)'
               : 'rgba(37, 99, 235, 0.16)';
             ctx.globalAlpha = 1;
@@ -303,6 +321,7 @@ export const PdfPanel: React.FC = () => {
     }
 
     if (shiftHeld) {
+      let gMinX = Infinity, gMaxX = -Infinity, gMinY = Infinity, gMaxY = -Infinity;
       for (let idx = 0; idx < pageStrokes.length; idx++) {
         const pts = pageStrokes[idx].points;
         if (pts.length === 0) continue;
@@ -317,19 +336,16 @@ export const PdfPanel: React.FC = () => {
         }
         const cx = (minX + maxX) / 2;
         const cy = (minY + maxY) / 2;
-        const isSelected = idx === selectedStrokeIdx;
+        const isSelected = selectedIndices.includes(idx);
 
-        ctx.save();
         if (isSelected) {
-          ctx.strokeStyle = '#2563eb';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 4]);
-          ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
-          ctx.setLineDash([]);
-          ctx.fillStyle = '#2563eb';
-          ctx.fillRect(maxX + 2, maxY + 2, 10, 10);
+          if (minX < gMinX) gMinX = minX;
+          if (maxX > gMaxX) gMaxX = maxX;
+          if (minY < gMinY) gMinY = minY;
+          if (maxY > gMaxY) gMaxY = maxY;
         }
 
+        ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, isSelected ? 7 : 5.5, 0, Math.PI * 2);
         ctx.fillStyle = isSelected ? '#2563eb' : '#ffffff';
@@ -339,9 +355,36 @@ export const PdfPanel: React.FC = () => {
         ctx.stroke();
         ctx.restore();
       }
+
+      if (selectedIndices.length > 0 && gMinX !== Infinity) {
+        ctx.save();
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(gMinX - 6, gMinY - 6, gMaxX - gMinX + 12, gMaxY - gMinY + 12);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(gMaxX + 2, gMaxY + 2, 10, 10);
+        ctx.restore();
+      }
+
+      if (marqueeBox) {
+        const mx = Math.min(marqueeBox.x1, marqueeBox.x2) * pageSize.width;
+        const my = Math.min(marqueeBox.y1, marqueeBox.y2) * pageSize.height;
+        const mw = Math.abs(marqueeBox.x2 - marqueeBox.x1) * pageSize.width;
+        const mh = Math.abs(marqueeBox.y2 - marqueeBox.y1) * pageSize.height;
+        ctx.save();
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+        ctx.fillRect(mx, my, mw, mh);
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(mx, my, mw, mh);
+        ctx.restore();
+      }
     }
 
-    if (ctrlHeld) {
+    if (isEraserMode) {
       for (let idx = 0; idx < pageStrokes.length; idx++) {
         const pts = pageStrokes[idx].points;
         if (pts.length === 0) continue;
@@ -373,7 +416,7 @@ export const PdfPanel: React.FC = () => {
         ctx.restore();
       }
     }
-  }, [annotations, pageNum, pageSize, shiftHeld, ctrlHeld, selectedStrokeIdx, activeHoveredIdx, blinkOn]);
+  }, [annotations, pageNum, pageSize, shiftHeld, isEraserMode, selectedIndices, marqueeBox, activeHoveredIdx, blinkOn]);
 
   const getNormPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -403,27 +446,38 @@ export const PdfPanel: React.FC = () => {
       setPendingMathLatex(null);
       return;
     }
-    const isCtrlEraser = e.ctrlKey || e.metaKey;
-
+    
     if (e.shiftKey) {
       e.currentTarget.setPointerCapture(e.pointerId);
       const list = annotations[pageNum] || [];
-      if (selectedStrokeIdx !== null && list[selectedStrokeIdx]) {
-        const pts = list[selectedStrokeIdx].points;
+      const getGroupBox = (indices: number[]) => {
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
+        for (const i of indices) {
+          const s = list[i];
+          if (!s) continue;
+          for (const p of s.points) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
         }
+        return { minX, maxX, minY, maxY };
+      };
+
+      if (selectedIndices.length > 0) {
+        const { minX, maxX, minY, maxY } = getGroupBox(selectedIndices);
         if (Math.abs(pt.x - maxX) < 0.03 && Math.abs(pt.y - maxY) < 0.03) {
+          const origStrokes: Record<number, { x: number; y: number }[]> = {};
+          for (const i of selectedIndices) {
+            if (list[i]) origStrokes[i] = list[i].points.map((p) => ({ ...p }));
+          }
           strokeTransformRef.current = {
             mode: 'resize',
-            idx: selectedStrokeIdx,
+            indices: selectedIndices,
             startX: pt.x,
             startY: pt.y,
-            origPoints: pts.map((p) => ({ ...p })),
+            origStrokes,
             origBox: { minX, minY, width: Math.max(0.02, maxX - minX), height: Math.max(0.02, maxY - minY) },
           };
           return;
@@ -439,30 +493,30 @@ export const PdfPanel: React.FC = () => {
         16
       );
       if (hitIdx !== -1) {
-        setSelectedStrokeIdx(hitIdx);
-        const pts = list[hitIdx].points;
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of pts) {
-          if (p.x < minX) minX = p.x;
-          if (p.x > maxX) maxX = p.x;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
+        const nextSelected = selectedIndices.includes(hitIdx)
+          ? selectedIndices
+          : [...selectedIndices, hitIdx];
+        setSelectedIndices(nextSelected);
+        const { minX, maxX, minY, maxY } = getGroupBox(nextSelected);
+        const origStrokes: Record<number, { x: number; y: number }[]> = {};
+        for (const i of nextSelected) {
+          if (list[i]) origStrokes[i] = list[i].points.map((p) => ({ ...p }));
         }
         strokeTransformRef.current = {
           mode: 'move',
-          idx: hitIdx,
+          indices: nextSelected,
           startX: pt.x,
           startY: pt.y,
-          origPoints: pts.map((p) => ({ ...p })),
+          origStrokes,
           origBox: { minX, minY, width: Math.max(0.02, maxX - minX), height: Math.max(0.02, maxY - minY) },
         };
       } else {
-        setSelectedStrokeIdx(null);
+        setMarqueeBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
       }
       return;
     }
 
-    if (isCtrlEraser) {
+    if (isEraserMode) {
       const list = annotations[pageNum] || [];
       const pixelStrokes = list.map((s) =>
         s.points.map((p) => ({ x: p.x * pageSize.width, y: p.y * pageSize.height }))
@@ -478,7 +532,7 @@ export const PdfPanel: React.FC = () => {
           [pageNum]: (prev[pageNum] || []).filter((_, i) => i !== hitIdx),
         }));
         setHoveredStrokeIdx(null);
-        setSelectedStrokeIdx((prev) => (prev === hitIdx ? null : prev));
+        setSelectedIndices((prev) => prev.filter((i) => i !== hitIdx));
       }
       return;
     }
@@ -512,20 +566,6 @@ export const PdfPanel: React.FC = () => {
 
     e.currentTarget.setPointerCapture(e.pointerId);
 
-    if (tool === 'eraser') {
-      setAnnotations((prev) => {
-        const list = prev[pageNum] || [];
-        return {
-          ...prev,
-          [pageNum]: list.filter(
-            (s) => !s.points.some((p) => Math.hypot(p.x - pt.x, p.y - pt.y) < 0.025)
-          ),
-        };
-      });
-      isDrawingRef.current = true;
-      return;
-    }
-
     isDrawingRef.current = true;
     const newStroke: NormalizedStroke = {
       points: [pt],
@@ -544,16 +584,23 @@ export const PdfPanel: React.FC = () => {
     const pt = getNormPoint(e);
     lastPointerRef.current = pt;
 
+    if (marqueeBox) {
+      setMarqueeBox((prev) => (prev ? { ...prev, x2: pt.x, y2: pt.y } : null));
+      return;
+    }
+
     if (strokeTransformRef.current) {
-      const { mode, idx, startX, startY, origPoints, origBox } = strokeTransformRef.current;
+      const { mode, indices, startX, startY, origStrokes, origBox } = strokeTransformRef.current;
       const dx = pt.x - startX;
       const dy = pt.y - startY;
+      const idxSet = new Set(indices);
       setAnnotations((prev) => {
         const list = prev[pageNum] || [];
         return {
           ...prev,
           [pageNum]: list.map((s, i) => {
-            if (i !== idx) return s;
+            if (!idxSet.has(i) || !origStrokes[i]) return s;
+            const origPoints = origStrokes[i];
             if (mode === 'move') {
               return { ...s, points: origPoints.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
             } else {
@@ -575,7 +622,7 @@ export const PdfPanel: React.FC = () => {
 
     if (!isDrawingRef.current) {
       if (
-        (e.shiftKey || e.ctrlKey || e.metaKey || shiftHeld || ctrlHeld) &&
+        (e.shiftKey || shiftHeld || isEraserMode) &&
         pageSize.width > 0 &&
         pageSize.height > 0
       ) {
@@ -598,9 +645,8 @@ export const PdfPanel: React.FC = () => {
       }
       return;
     }
-    const isCtrlEraser = e.ctrlKey || e.metaKey;
-
-    if (tool === 'eraser' || isCtrlEraser) {
+    
+    if (isEraserMode) {
       setAnnotations((prev) => {
         const list = prev[pageNum] || [];
         return {
@@ -615,7 +661,8 @@ export const PdfPanel: React.FC = () => {
 
     if (!currentStrokeRef.current) return;
     if (tool === 'line') {
-      currentStrokeRef.current.points = [currentStrokeRef.current.points[0], pt];
+      const start = currentStrokeRef.current.points[0];
+      currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
     } else {
       currentStrokeRef.current.points.push(pt);
     }
@@ -629,11 +676,38 @@ export const PdfPanel: React.FC = () => {
   };
 
   const handlePointerUp = () => {
+    if (marqueeBox) {
+      const mx1 = Math.min(marqueeBox.x1, marqueeBox.x2);
+      const mx2 = Math.max(marqueeBox.x1, marqueeBox.x2);
+      const my1 = Math.min(marqueeBox.y1, marqueeBox.y2);
+      const my2 = Math.max(marqueeBox.y1, marqueeBox.y2);
+      if (mx2 - mx1 < 0.008 && my2 - my1 < 0.008) {
+        setSelectedIndices([]);
+      } else {
+        const list = annotations[pageNum] || [];
+        const picked: number[] = [];
+        list.forEach((s, i) => {
+          if (s.points.some((p) => p.x >= mx1 && p.x <= mx2 && p.y >= my1 && p.y <= my2)) {
+            picked.push(i);
+          }
+        });
+        setSelectedIndices(picked);
+      }
+      setMarqueeBox(null);
+      return;
+    }
     if (strokeTransformRef.current) {
       strokeTransformRef.current = null;
       return;
     }
-    if (isDrawingRef.current && currentStrokeRef.current && tool !== 'eraser') {
+    if (
+      shapeRecognition &&
+      isDrawingRef.current &&
+      currentStrokeRef.current &&
+      tool !== 'eraser' &&
+      tool !== 'line' &&
+      tool !== 'fill'
+    ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
         const updated = { ...currentStrokeRef.current, points: snapped };
@@ -730,6 +804,11 @@ export const PdfPanel: React.FC = () => {
           const mathCanvas = await html2canvas(temp, {
             backgroundColor: null,
             scale: 2,
+            onclone: (clonedDoc) => {
+              clonedDoc.querySelectorAll('.katex .frac-line').forEach((el) => {
+                (el as HTMLElement).style.transform = 'translateY(0.45em)';
+              });
+            },
           });
           const pngUrl = mathCanvas.toDataURL('image/png');
           const pngBytes = await fetch(pngUrl).then((r) => r.arrayBuffer());
@@ -894,6 +973,12 @@ export const PdfPanel: React.FC = () => {
                 lastPointerRef.current = null;
                 setHoveredStrokeIdx(null);
               }}
+              style={{
+                cursor:
+                  !spaceHeld && !pendingMathLatex && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
+                    ? getColoredToolCursor(tool, color)
+                    : undefined,
+              }}
               className={`absolute inset-0 touch-none ${
                 spaceHeld
                   ? 'pointer-events-none'
@@ -901,12 +986,14 @@ export const PdfPanel: React.FC = () => {
                   ? 'cursor-crosshair pointer-events-auto'
                   : shiftHeld
                   ? 'cursor-move pointer-events-auto'
-                  : ctrlHeld || tool === 'eraser'
+                  : isEraserMode
                   ? 'cursor-eraser pointer-events-auto'
                   : tool === 'select'
                   ? 'pointer-events-none'
                   : tool === 'fill'
                   ? 'cursor-fill'
+                  : tool === 'line'
+                  ? 'cursor-ruler'
                   : 'cursor-pen'
               }`}
             />
@@ -962,7 +1049,7 @@ export const PdfPanel: React.FC = () => {
                   }}
                 />
                 <div className="absolute -top-4 right-0 hidden group-hover:flex items-center gap-1 bg-slate-800 text-white rounded-md px-1.5 py-0.5 shadow text-[10px]">
-                  {['#0f172a', '#ffffff', '#3b82f6', '#ef4444', '#22c55e', '#eab308'].map((c) => (
+                  {['#0f172a', '#ffffff', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#ec4899'].map((c) => (
                     <button
                       key={c}
                       onPointerDown={(e) => e.stopPropagation()}

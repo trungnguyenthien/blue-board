@@ -13,9 +13,16 @@ import {
 import { type Shape3DType } from '../utils/shapes3d';
 import { type WaveType } from '../utils/waveGenerator';
 import { DEFAULT_AXIS_CONFIG, type AxisConfig } from '../utils/axes';
+import {
+  DEFAULT_LINE_STYLE,
+  DEFAULT_PHYSICS_CONFIG,
+  type LineStyleConfig,
+  type PhysicsShapeConfig,
+} from '../utils/physicsShapes';
 
 export type ViewType = 'pdf' | 'note' | 'camera';
-export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'shape3d' | 'wave' | 'axis' | 'fill' | 'eraser';
+export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'shape3d' | 'wave' | 'axis' | 'physics' | 'fill' | 'eraser';
+export type ShapeToolType = 'shape3d' | 'wave' | 'axis' | 'physics';
 export type PaneSide = 'left' | 'right';
 export type NoteBg = 'white' | 'black';
 
@@ -27,6 +34,8 @@ export interface NoteStroke {
   fillColor?: string;
   shape3D?: Shape3DType;
   axisConfig?: AxisConfig;
+  lineStyle?: LineStyleConfig;
+  physicsShape?: PhysicsShapeConfig;
 }
 
 export interface StickyItem {
@@ -57,6 +66,8 @@ export interface NormalizedStroke {
   fillColor?: string;
   shape3D?: Shape3DType;
   axisConfig?: AxisConfig;
+  lineStyle?: LineStyleConfig;
+  physicsShape?: PhysicsShapeConfig;
 }
 
 interface BoardState {
@@ -81,10 +92,16 @@ interface BoardState {
   waveType: WaveType;
   waveCycles: number;
   activeAxisConfig: AxisConfig;
+  lineStyle: LineStyleConfig;
+  activePhysicsConfig: PhysicsShapeConfig;
 
   // Cross-module Math placement
   mathModalOpen: boolean;
   pendingMathLatex: string | null;
+
+  // Unified Shapes / Graphs / Waves / Physics library modal
+  shapesModalOpen: boolean;
+  lastShapeTool: ShapeToolType;
 
   // Note state (persisted)
   noteBg: NoteBg;
@@ -120,8 +137,12 @@ interface BoardState {
   setWaveType: (waveType: WaveType) => void;
   setWaveCycles: (cycles: number) => void;
   setActiveAxisConfig: (partial: Partial<AxisConfig>) => void;
+  setLineStyle: (partial: Partial<LineStyleConfig>) => void;
+  setActivePhysicsConfig: (partial: Partial<PhysicsShapeConfig>) => void;
   setMathModalOpen: (open: boolean) => void;
   setPendingMathLatex: (latex: string | null) => void;
+  setShapesModalOpen: (open: boolean) => void;
+  setLastShapeTool: (t: ShapeToolType) => void;
 
   // Note actions
   setNoteBg: (bg: NoteBg) => void;
@@ -211,9 +232,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   waveType: 'sin',
   waveCycles: 2,
   activeAxisConfig: DEFAULT_AXIS_CONFIG,
+  lineStyle: DEFAULT_LINE_STYLE,
+  activePhysicsConfig: DEFAULT_PHYSICS_CONFIG,
 
   mathModalOpen: false,
   pendingMathLatex: null,
+
+  shapesModalOpen: false,
+  lastShapeTool: 'shape3d',
 
   noteBg: 'white',
   noteStrokes: [],
@@ -379,7 +405,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       spotlight: state.spotlight === side ? null : side,
     })),
 
-  setTool: (tool) => set({ tool }),
+  setTool: (tool) =>
+    set((state) => ({
+      tool,
+      lastShapeTool:
+        tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics'
+          ? tool
+          : state.lastShapeTool,
+    })),
   setColor: (color) => set({ color }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
   toggleShapeRecognition: () =>
@@ -392,8 +425,18 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((state) => ({
       activeAxisConfig: { ...state.activeAxisConfig, ...partial },
     })),
+  setLineStyle: (partial) =>
+    set((state) => ({
+      lineStyle: { ...state.lineStyle, ...partial },
+    })),
+  setActivePhysicsConfig: (partial) =>
+    set((state) => ({
+      activePhysicsConfig: { ...state.activePhysicsConfig, ...partial },
+    })),
   setMathModalOpen: (mathModalOpen) => set({ mathModalOpen }),
   setPendingMathLatex: (pendingMathLatex) => set({ pendingMathLatex }),
+  setShapesModalOpen: (shapesModalOpen) => set({ shapesModalOpen }),
+  setLastShapeTool: (lastShapeTool) => set({ lastShapeTool }),
 
   setNoteBg: (noteBg) => {
     set((state) => {

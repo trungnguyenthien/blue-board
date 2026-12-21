@@ -23,6 +23,15 @@ import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/str
 import { drawShape3DOnCanvas, getShape3DGeometry, getStrokeBounds } from '../../utils/shapes3d';
 import { generateWavePoints } from '../../utils/waveGenerator';
 import { drawAxisOnCanvas, getAxisGeometry } from '../../utils/axes';
+import {
+  DEFAULT_LINE_STYLE,
+  drawPhysicsShapeOnCanvas,
+  drawPhysicsShapeOnPdf,
+  drawStyledStrokeOnCanvas,
+  drawStyledStrokeOnPdf,
+  getPhysicsInteractionMode,
+  hasCustomLineStyle,
+} from '../../utils/physicsShapes';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -44,6 +53,8 @@ export const PdfPanel: React.FC = () => {
     waveType,
     waveCycles,
     activeAxisConfig,
+    lineStyle,
+    activePhysicsConfig,
     pdfBytes,
     pdfFileName: fileName,
     pdfPageNum: pageNum,
@@ -83,6 +94,11 @@ export const PdfPanel: React.FC = () => {
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NormalizedStroke | null>(null);
   const shape3DStartRef = useRef<{ x: number; y: number } | null>(null);
+  const angleDraftRef = useRef<
+    | { step: 'dragRay1'; vertex: { x: number; y: number } }
+    | { step: 'waitingRay2'; vertex: { x: number; y: number }; ray1: { x: number; y: number } }
+    | null
+  >(null);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [marqueeBox, setMarqueeBox] = useState<{
     x1: number;
@@ -118,6 +134,17 @@ export const PdfPanel: React.FC = () => {
     const onKey = (e: KeyboardEvent) => {
       const nextShift = e.shiftKey;
       setShiftHeld(nextShift);
+      if (e.type === 'keydown' && e.key === 'Escape' && angleDraftRef.current) {
+        e.preventDefault();
+        setAnnotations((prev) => {
+          const list = prev[pageNum] || [];
+          return { ...prev, [pageNum]: list.slice(0, -1) };
+        });
+        angleDraftRef.current = null;
+        currentStrokeRef.current = null;
+        isDrawingRef.current = false;
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         const tag = (document.activeElement as HTMLElement | null)?.tagName;
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && selectedIndices.length > 0) {
@@ -301,7 +328,34 @@ export const PdfPanel: React.FC = () => {
         continue;
       }
 
+      if (s.physicsShape) {
+        drawPhysicsShapeOnCanvas(ctx, s.physicsShape, pixelPts, {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
+
       const isClosed = isClosedPolygon(pixelPts);
+
+      if (hasCustomLineStyle(s.lineStyle)) {
+        drawStyledStrokeOnCanvas(ctx, pixelPts, {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          lineStyle: s.lineStyle!,
+          fillColor: s.fillColor,
+          isClosed,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -597,9 +651,57 @@ export const PdfPanel: React.FC = () => {
       return;
     }
 
+    if (tool === 'physics' && angleDraftRef.current?.step === 'waitingRay2' && currentStrokeRef.current) {
+      const draft = angleDraftRef.current;
+      const finalPts = [draft.vertex, draft.ray1, snapLineEndpoint(draft.vertex, pt, e.altKey)];
+      const finalized = { ...currentStrokeRef.current, points: finalPts };
+      setAnnotations((prev) => {
+        const list = prev[pageNum] || [];
+        return { ...prev, [pageNum]: [...list.slice(0, -1), finalized] };
+      });
+      angleDraftRef.current = null;
+      currentStrokeRef.current = null;
+      isDrawingRef.current = false;
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
 
     isDrawingRef.current = true;
+    if (tool === 'physics') {
+      const mode = getPhysicsInteractionMode(activePhysicsConfig);
+      if (mode === '3point') {
+        angleDraftRef.current = { step: 'dragRay1', vertex: pt };
+        const newStroke: NormalizedStroke = {
+          points: [pt, pt],
+          color,
+          width: strokeWidth,
+          isHighlighter: false,
+          physicsShape: { ...activePhysicsConfig },
+        };
+        currentStrokeRef.current = newStroke;
+        setAnnotations((prev) => ({
+          ...prev,
+          [pageNum]: [...(prev[pageNum] || []), newStroke],
+        }));
+        return;
+      }
+      shape3DStartRef.current = pt;
+      const newStroke: NormalizedStroke = {
+        points: mode === '2point' ? [pt, pt] : [pt, pt, pt, pt, pt],
+        color,
+        width: strokeWidth,
+        isHighlighter: false,
+        physicsShape: { ...activePhysicsConfig },
+      };
+      currentStrokeRef.current = newStroke;
+      setAnnotations((prev) => ({
+        ...prev,
+        [pageNum]: [...(prev[pageNum] || []), newStroke],
+      }));
+      return;
+    }
+
     if (tool === 'shape3d') {
       shape3DStartRef.current = pt;
       const newStroke: NormalizedStroke = {
@@ -619,12 +721,21 @@ export const PdfPanel: React.FC = () => {
 
     if (tool === 'wave') {
       shape3DStartRef.current = pt;
-      const newStroke: NormalizedStroke = {
-        points: [pt, pt],
-        color,
-        width: strokeWidth,
-        isHighlighter: false,
-      };
+      const newStroke: NormalizedStroke =
+        waveType === 'standing'
+          ? {
+              points: [pt, pt, pt, pt, pt],
+              color,
+              width: strokeWidth,
+              isHighlighter: false,
+              physicsShape: { ...activePhysicsConfig, kind: 'standing_wave' },
+            }
+          : {
+              points: [pt, pt],
+              color,
+              width: Math.max(0.5, strokeWidth * 0.25),
+              isHighlighter: false,
+            };
       currentStrokeRef.current = newStroke;
       setAnnotations((prev) => ({
         ...prev,
@@ -655,6 +766,14 @@ export const PdfPanel: React.FC = () => {
       color,
       width: strokeWidth,
       isHighlighter: tool === 'highlighter',
+      lineStyle:
+        tool === 'line'
+          ? hasCustomLineStyle(lineStyle)
+            ? { ...lineStyle }
+            : undefined
+          : tool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
+          ? { ...DEFAULT_LINE_STYLE, dash: lineStyle.dash, thin: lineStyle.thin }
+          : undefined,
     };
     currentStrokeRef.current = newStroke;
     setAnnotations((prev) => ({
@@ -703,6 +822,20 @@ export const PdfPanel: React.FC = () => {
       return;
     }
 
+    if (angleDraftRef.current?.step === 'waitingRay2' && currentStrokeRef.current) {
+      const draft = angleDraftRef.current;
+      currentStrokeRef.current.points = [
+        draft.vertex,
+        draft.ray1,
+        snapLineEndpoint(draft.vertex, pt, e.altKey),
+      ];
+      setAnnotations((prev) => {
+        const list = prev[pageNum] || [];
+        return { ...prev, [pageNum]: [...list.slice(0, -1), { ...currentStrokeRef.current! }] };
+      });
+      return;
+    }
+
     if (!isDrawingRef.current) {
       if (
         (e.shiftKey || shiftHeld || isEraserMode) &&
@@ -743,7 +876,36 @@ export const PdfPanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
+    if (tool === 'physics' && currentStrokeRef.current.physicsShape) {
+      const mode = getPhysicsInteractionMode(currentStrokeRef.current.physicsShape);
+      if (mode === '3point' && angleDraftRef.current?.step === 'dragRay1') {
+        const v = angleDraftRef.current.vertex;
+        currentStrokeRef.current.points = [v, snapLineEndpoint(v, pt, e.altKey)];
+      } else if (mode === '2point' && shape3DStartRef.current) {
+        const s = shape3DStartRef.current;
+        currentStrokeRef.current.points = [s, snapLineEndpoint(s, pt, e.altKey)];
+      } else if (shape3DStartRef.current) {
+        const s = shape3DStartRef.current;
+        let dx = pt.x - s.x;
+        let dy = pt.y - s.y;
+        if (e.altKey) {
+          const m = Math.max(Math.abs(dx), Math.abs(dy));
+          dx = (dx >= 0 ? 1 : -1) * m;
+          dy = (dy >= 0 ? 1 : -1) * m;
+        }
+        const minX = Math.min(s.x, s.x + dx);
+        const maxX = Math.max(s.x, s.x + dx);
+        const minY = Math.min(s.y, s.y + dy);
+        const maxY = Math.max(s.y, s.y + dy);
+        currentStrokeRef.current.points = [
+          { x: minX, y: minY },
+          { x: maxX, y: minY },
+          { x: maxX, y: maxY },
+          { x: minX, y: maxY },
+          { x: minX, y: minY },
+        ];
+      }
+    } else if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
       const s = shape3DStartRef.current;
       const minX = Math.min(s.x, pt.x);
       const maxX = Math.max(s.x, pt.x);
@@ -762,14 +924,24 @@ export const PdfPanel: React.FC = () => {
       const maxX = Math.max(s.x, pt.x);
       const minY = Math.min(s.y, pt.y);
       const maxY = Math.max(s.y, pt.y);
-      currentStrokeRef.current.points = generateWavePoints(
-        waveType,
-        waveCycles,
-        minX,
-        minY,
-        Math.max(0.005, maxX - minX),
-        Math.max(0.005, maxY - minY)
-      );
+      if (waveType === 'standing') {
+        currentStrokeRef.current.points = [
+          { x: minX, y: minY },
+          { x: maxX, y: minY },
+          { x: maxX, y: maxY },
+          { x: minX, y: maxY },
+          { x: minX, y: minY },
+        ];
+      } else {
+        currentStrokeRef.current.points = generateWavePoints(
+          waveType,
+          waveCycles,
+          minX,
+          minY,
+          Math.max(0.005, maxX - minX),
+          Math.max(0.005, maxY - minY)
+        );
+      }
     } else if (tool === 'line') {
       const start = currentStrokeRef.current.points[0];
       currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
@@ -810,6 +982,51 @@ export const PdfPanel: React.FC = () => {
       strokeTransformRef.current = null;
       return;
     }
+    if (angleDraftRef.current?.step === 'dragRay1' && currentStrokeRef.current) {
+      const pts = currentStrokeRef.current.points;
+      const r1 = pts[1] || pts[0];
+      const v = angleDraftRef.current.vertex;
+      if (Math.hypot(r1.x - v.x, r1.y - v.y) >= 0.012) {
+        angleDraftRef.current = { step: 'waitingRay2', vertex: v, ray1: r1 };
+        isDrawingRef.current = false;
+        return;
+      }
+      setAnnotations((prev) => {
+        const list = prev[pageNum] || [];
+        return { ...prev, [pageNum]: list.slice(0, -1) };
+      });
+      angleDraftRef.current = null;
+      currentStrokeRef.current = null;
+      isDrawingRef.current = false;
+      return;
+    }
+
+    if (
+      currentStrokeRef.current?.physicsShape?.kind === 'bfield' &&
+      currentStrokeRef.current.physicsShape.bfieldMode === 'single'
+    ) {
+      const b = getStrokeBounds(currentStrokeRef.current.points);
+      if (b.width < 0.015 && b.height < 0.015) {
+        const cx = b.minX + b.width / 2;
+        const cy = b.minY + b.height / 2;
+        const half = 0.025;
+        const expanded = {
+          ...currentStrokeRef.current,
+          points: [
+            { x: cx - half, y: cy - half },
+            { x: cx + half, y: cy - half },
+            { x: cx + half, y: cy + half },
+            { x: cx - half, y: cy + half },
+            { x: cx - half, y: cy - half },
+          ],
+        };
+        setAnnotations((prev) => {
+          const list = prev[pageNum] || [];
+          return { ...prev, [pageNum]: [...list.slice(0, -1), expanded] };
+        });
+      }
+    }
+
     if (
       shapeRecognition &&
       isDrawingRef.current &&
@@ -819,7 +1036,8 @@ export const PdfPanel: React.FC = () => {
       tool !== 'fill' &&
       tool !== 'shape3d' &&
       tool !== 'wave' &&
-      tool !== 'axis'
+      tool !== 'axis' &&
+      tool !== 'physics'
     ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
@@ -884,6 +1102,7 @@ export const PdfPanel: React.FC = () => {
               opacity: 0.25,
             });
           }
+          const s3dThickness = Math.max(0.35, thickness * 0.25);
           for (const path of geo.paths) {
             const pts = path.closed ? [...path.points, path.points[0]] : path.points;
             for (let i = 1; i < pts.length; i++) {
@@ -892,7 +1111,7 @@ export const PdfPanel: React.FC = () => {
               page.drawLine({
                 start: { x: p1.x, y: height - p1.y },
                 end: { x: p2.x, y: height - p2.y },
-                thickness: path.thin ? Math.max(0.6, thickness * 0.6) : thickness,
+                thickness: path.thin ? Math.max(0.25, s3dThickness * 0.65) : s3dThickness,
                 color: c,
                 opacity: path.dashed ? opacity * 0.72 : path.thin ? opacity * 0.85 : opacity,
                 dashArray: path.dashed ? [4, 4] : undefined,
@@ -904,7 +1123,7 @@ export const PdfPanel: React.FC = () => {
               page.drawCircle({
                 x: d.x,
                 y: height - d.y,
-                size: Math.max(1.5, thickness * 0.9),
+                size: Math.max(1.2, s3dThickness * 1.4),
                 color: c,
                 opacity,
               });
@@ -926,7 +1145,7 @@ export const PdfPanel: React.FC = () => {
             bounds.height
           );
           const safeText = (t: string) => t.replace(/π/g, 'pi').replace(/[^\x20-\x7E]/g, '');
-          const axisThickness = Math.max(0.5, thickness * 0.5);
+          const axisThickness = Math.max(0.35, thickness * 0.25);
           const fontSize = Math.max(7, Math.min(11, Math.min(bounds.width, bounds.height) * 0.05));
           const axisFontSize = Math.max(9, fontSize + 2);
 
@@ -1008,6 +1227,16 @@ export const PdfPanel: React.FC = () => {
           continue;
         }
 
+        if (s.physicsShape) {
+          const pixelPts = s.points.map((p) => ({ x: p.x * width, y: p.y * height }));
+          drawPhysicsShapeOnPdf(page, s.physicsShape, pixelPts, height, {
+            color: c,
+            thickness,
+            opacity,
+          });
+          continue;
+        }
+
         if (s.fillColor && s.points.length >= 3) {
           const svgPath =
             s.points
@@ -1022,6 +1251,17 @@ export const PdfPanel: React.FC = () => {
             color: hexToRgb(s.fillColor),
             opacity: 0.35,
           });
+        }
+
+        if (hasCustomLineStyle(s.lineStyle)) {
+          const pixelPts = s.points.map((p) => ({ x: p.x * width, y: p.y * height }));
+          drawStyledStrokeOnPdf(page, pixelPts, height, {
+            color: c,
+            thickness,
+            opacity,
+            lineStyle: s.lineStyle!,
+          });
+          continue;
         }
 
         for (let i = 1; i < s.points.length; i++) {
@@ -1235,7 +1475,7 @@ export const PdfPanel: React.FC = () => {
                   ? 'cursor-fill'
                   : tool === 'line'
                   ? 'cursor-ruler'
-                  : tool === 'shape3d' || tool === 'wave' || tool === 'axis'
+                  : tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics'
                   ? 'cursor-crosshair'
                   : 'cursor-pen'
               }`}

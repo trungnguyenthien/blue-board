@@ -563,7 +563,8 @@ export function drawShape3DOnCanvas(
       ctx.closePath();
     }
 
-    const pathWidth = path.thin ? Math.max(1, lineWidth * 0.6) : lineWidth;
+    const thinBase = Math.max(0.5, lineWidth * 0.25);
+    const pathWidth = path.thin ? Math.max(0.4, thinBase * 0.65) : thinBase;
     ctx.setLineDash(path.dashed ? [dashSize, dashSize * 0.85] : []);
 
     if (isHoveredBlinking) {
@@ -593,7 +594,8 @@ export function drawShape3DOnCanvas(
   ctx.setLineDash([]);
 
   if (geo.dots && geo.dots.length > 0) {
-    const dotRadius = Math.max(2.2, lineWidth * 0.9);
+    const thinBase = Math.max(0.5, lineWidth * 0.25);
+    const dotRadius = Math.max(1.5, thinBase * 1.4);
     for (const d of geo.dots) {
       ctx.beginPath();
       ctx.arc(d.x, d.y, dotRadius, 0, Math.PI * 2);

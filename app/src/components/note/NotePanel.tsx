@@ -10,6 +10,13 @@ import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/str
 import { drawShape3DOnCanvas, getStrokeBounds } from '../../utils/shapes3d';
 import { generateWavePoints } from '../../utils/waveGenerator';
 import { drawAxisOnCanvas } from '../../utils/axes';
+import {
+  DEFAULT_LINE_STYLE,
+  drawPhysicsShapeOnCanvas,
+  drawStyledStrokeOnCanvas,
+  getPhysicsInteractionMode,
+  hasCustomLineStyle,
+} from '../../utils/physicsShapes';
 
 interface StickyPattern {
   id: string;
@@ -37,6 +44,8 @@ export const NotePanel: React.FC = () => {
     waveType,
     waveCycles,
     activeAxisConfig,
+    lineStyle,
+    activePhysicsConfig,
     noteBg: bg,
     noteStrokes: strokes,
     noteStickies: stickies,
@@ -56,6 +65,11 @@ export const NotePanel: React.FC = () => {
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef<NoteStroke | null>(null);
   const shape3DStartRef = useRef<{ x: number; y: number } | null>(null);
+  const angleDraftRef = useRef<
+    | { step: 'dragRay1'; vertex: { x: number; y: number } }
+    | { step: 'waitingRay2'; vertex: { x: number; y: number }; ray1: { x: number; y: number } }
+    | null
+  >(null);
   const [selectedIndices, setSelectedIndices] = React.useState<number[]>([]);
   const [marqueeBox, setMarqueeBox] = React.useState<{
     x1: number;
@@ -131,6 +145,14 @@ export const NotePanel: React.FC = () => {
     const onKey = (e: KeyboardEvent) => {
       const nextShift = e.shiftKey;
       setShiftHeld(nextShift);
+      if (e.type === 'keydown' && e.key === 'Escape' && angleDraftRef.current) {
+        e.preventDefault();
+        setStrokes((prev) => prev.slice(0, -1));
+        angleDraftRef.current = null;
+        currentStrokeRef.current = null;
+        isDrawingRef.current = false;
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         const tag = (document.activeElement as HTMLElement | null)?.tagName;
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && selectedIndices.length > 0) {
@@ -256,7 +278,34 @@ export const NotePanel: React.FC = () => {
         continue;
       }
 
+      if (s.physicsShape) {
+        drawPhysicsShapeOnCanvas(ctx, s.physicsShape, s.points, {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
+
       const isClosed = isClosedPolygon(s.points);
+
+      if (hasCustomLineStyle(s.lineStyle)) {
+        drawStyledStrokeOnCanvas(ctx, s.points, {
+          color: s.color,
+          width: baseWidth,
+          alpha: baseAlpha,
+          lineStyle: s.lineStyle!,
+          fillColor: s.fillColor,
+          isClosed,
+          isHoveredBlinking,
+          blinkOn,
+          isEraserMode,
+        });
+        continue;
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -536,10 +585,49 @@ export const NotePanel: React.FC = () => {
       return;
     }
 
+    if (tool === 'physics' && angleDraftRef.current?.step === 'waitingRay2' && currentStrokeRef.current) {
+      const draft = angleDraftRef.current;
+      const finalPts = [draft.vertex, draft.ray1, snapLineEndpoint(draft.vertex, pt, e.altKey)];
+      const finalized = { ...currentStrokeRef.current, points: finalPts };
+      setStrokes((prev) => [...prev.slice(0, -1), finalized]);
+      angleDraftRef.current = null;
+      currentStrokeRef.current = null;
+      isDrawingRef.current = false;
+      return;
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId);
 
     isDrawingRef.current = true;
     const strokeColor = bg === 'black' && color === '#0f172a' ? '#ffffff' : color;
+    if (tool === 'physics') {
+      const mode = getPhysicsInteractionMode(activePhysicsConfig);
+      if (mode === '3point') {
+        angleDraftRef.current = { step: 'dragRay1', vertex: pt };
+        const newStroke: NoteStroke = {
+          points: [pt, pt],
+          color: strokeColor,
+          width: strokeWidth,
+          isHighlighter: false,
+          physicsShape: { ...activePhysicsConfig },
+        };
+        currentStrokeRef.current = newStroke;
+        setStrokes((prev) => [...prev, newStroke]);
+        return;
+      }
+      shape3DStartRef.current = pt;
+      const newStroke: NoteStroke = {
+        points: mode === '2point' ? [pt, pt] : [pt, pt, pt, pt, pt],
+        color: strokeColor,
+        width: strokeWidth,
+        isHighlighter: false,
+        physicsShape: { ...activePhysicsConfig },
+      };
+      currentStrokeRef.current = newStroke;
+      setStrokes((prev) => [...prev, newStroke]);
+      return;
+    }
+
     if (tool === 'shape3d') {
       shape3DStartRef.current = pt;
       const newStroke: NoteStroke = {
@@ -556,12 +644,21 @@ export const NotePanel: React.FC = () => {
 
     if (tool === 'wave') {
       shape3DStartRef.current = pt;
-      const newStroke: NoteStroke = {
-        points: [pt, pt],
-        color: strokeColor,
-        width: strokeWidth,
-        isHighlighter: false,
-      };
+      const newStroke: NoteStroke =
+        waveType === 'standing'
+          ? {
+              points: [pt, pt, pt, pt, pt],
+              color: strokeColor,
+              width: strokeWidth,
+              isHighlighter: false,
+              physicsShape: { ...activePhysicsConfig, kind: 'standing_wave' },
+            }
+          : {
+              points: [pt, pt],
+              color: strokeColor,
+              width: Math.max(0.5, strokeWidth * 0.25),
+              isHighlighter: false,
+            };
       currentStrokeRef.current = newStroke;
       setStrokes((prev) => [...prev, newStroke]);
       return;
@@ -586,6 +683,14 @@ export const NotePanel: React.FC = () => {
       color: strokeColor,
       width: strokeWidth,
       isHighlighter: tool === 'highlighter',
+      lineStyle:
+        tool === 'line'
+          ? hasCustomLineStyle(lineStyle)
+            ? { ...lineStyle }
+            : undefined
+          : tool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
+          ? { ...DEFAULT_LINE_STYLE, dash: lineStyle.dash, thin: lineStyle.thin }
+          : undefined,
     };
     currentStrokeRef.current = newStroke;
     setStrokes((prev) => [...prev, newStroke]);
@@ -627,6 +732,17 @@ export const NotePanel: React.FC = () => {
       return;
     }
 
+    if (angleDraftRef.current?.step === 'waitingRay2' && currentStrokeRef.current) {
+      const draft = angleDraftRef.current;
+      currentStrokeRef.current.points = [
+        draft.vertex,
+        draft.ray1,
+        snapLineEndpoint(draft.vertex, pt, e.altKey),
+      ];
+      setStrokes((prev) => [...prev.slice(0, -1), { ...currentStrokeRef.current! }]);
+      return;
+    }
+
     if (!isDrawingRef.current) {
       if (e.shiftKey || shiftHeld || isEraserMode) {
         const hit = hitTestStrokes(
@@ -658,7 +774,36 @@ export const NotePanel: React.FC = () => {
     }
 
     if (!currentStrokeRef.current) return;
-    if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
+    if (tool === 'physics' && currentStrokeRef.current.physicsShape) {
+      const mode = getPhysicsInteractionMode(currentStrokeRef.current.physicsShape);
+      if (mode === '3point' && angleDraftRef.current?.step === 'dragRay1') {
+        const v = angleDraftRef.current.vertex;
+        currentStrokeRef.current.points = [v, snapLineEndpoint(v, pt, e.altKey)];
+      } else if (mode === '2point' && shape3DStartRef.current) {
+        const s = shape3DStartRef.current;
+        currentStrokeRef.current.points = [s, snapLineEndpoint(s, pt, e.altKey)];
+      } else if (shape3DStartRef.current) {
+        const s = shape3DStartRef.current;
+        let dx = pt.x - s.x;
+        let dy = pt.y - s.y;
+        if (e.altKey) {
+          const m = Math.max(Math.abs(dx), Math.abs(dy));
+          dx = (dx >= 0 ? 1 : -1) * m;
+          dy = (dy >= 0 ? 1 : -1) * m;
+        }
+        const minX = Math.min(s.x, s.x + dx);
+        const maxX = Math.max(s.x, s.x + dx);
+        const minY = Math.min(s.y, s.y + dy);
+        const maxY = Math.max(s.y, s.y + dy);
+        currentStrokeRef.current.points = [
+          { x: minX, y: minY },
+          { x: maxX, y: minY },
+          { x: maxX, y: maxY },
+          { x: minX, y: maxY },
+          { x: minX, y: minY },
+        ];
+      }
+    } else if ((tool === 'shape3d' || tool === 'axis') && shape3DStartRef.current) {
       const s = shape3DStartRef.current;
       const minX = Math.min(s.x, pt.x);
       const maxX = Math.max(s.x, pt.x);
@@ -677,14 +822,24 @@ export const NotePanel: React.FC = () => {
       const maxX = Math.max(s.x, pt.x);
       const minY = Math.min(s.y, pt.y);
       const maxY = Math.max(s.y, pt.y);
-      currentStrokeRef.current.points = generateWavePoints(
-        waveType,
-        waveCycles,
-        minX,
-        minY,
-        Math.max(4, maxX - minX),
-        Math.max(4, maxY - minY)
-      );
+      if (waveType === 'standing') {
+        currentStrokeRef.current.points = [
+          { x: minX, y: minY },
+          { x: maxX, y: minY },
+          { x: maxX, y: maxY },
+          { x: minX, y: maxY },
+          { x: minX, y: minY },
+        ];
+      } else {
+        currentStrokeRef.current.points = generateWavePoints(
+          waveType,
+          waveCycles,
+          minX,
+          minY,
+          Math.max(4, maxX - minX),
+          Math.max(4, maxY - minY)
+        );
+      }
     } else if (tool === 'line') {
       const start = currentStrokeRef.current.points[0];
       currentStrokeRef.current.points = [start, snapLineEndpoint(start, pt, e.altKey)];
@@ -718,6 +873,46 @@ export const NotePanel: React.FC = () => {
       strokeTransformRef.current = null;
       return;
     }
+    if (angleDraftRef.current?.step === 'dragRay1' && currentStrokeRef.current) {
+      const pts = currentStrokeRef.current.points;
+      const r1 = pts[1] || pts[0];
+      const v = angleDraftRef.current.vertex;
+      if (Math.hypot(r1.x - v.x, r1.y - v.y) >= 8) {
+        angleDraftRef.current = { step: 'waitingRay2', vertex: v, ray1: r1 };
+        isDrawingRef.current = false;
+        return;
+      }
+      // Too short -> cancel draft
+      setStrokes((prev) => prev.slice(0, -1));
+      angleDraftRef.current = null;
+      currentStrokeRef.current = null;
+      isDrawingRef.current = false;
+      return;
+    }
+
+    if (
+      currentStrokeRef.current?.physicsShape?.kind === 'bfield' &&
+      currentStrokeRef.current.physicsShape.bfieldMode === 'single'
+    ) {
+      const b = getStrokeBounds(currentStrokeRef.current.points);
+      if (b.width < 10 && b.height < 10) {
+        const cx = b.minX + b.width / 2;
+        const cy = b.minY + b.height / 2;
+        const half = 18;
+        const expanded = {
+          ...currentStrokeRef.current,
+          points: [
+            { x: cx - half, y: cy - half },
+            { x: cx + half, y: cy - half },
+            { x: cx + half, y: cy + half },
+            { x: cx - half, y: cy + half },
+            { x: cx - half, y: cy - half },
+          ],
+        };
+        setStrokes((prev) => [...prev.slice(0, -1), expanded]);
+      }
+    }
+
     if (
       shapeRecognition &&
       isDrawingRef.current &&
@@ -727,7 +922,8 @@ export const NotePanel: React.FC = () => {
       tool !== 'fill' &&
       tool !== 'shape3d' &&
       tool !== 'wave' &&
-      tool !== 'axis'
+      tool !== 'axis' &&
+      tool !== 'physics'
     ) {
       const snapped = recognizeClosedShape(currentStrokeRef.current.points);
       if (snapped) {
@@ -1272,7 +1468,7 @@ export const NotePanel: React.FC = () => {
               ? 'cursor-fill'
               : tool === 'line'
               ? 'cursor-ruler'
-              : tool === 'shape3d' || tool === 'wave' || tool === 'axis'
+              : tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics'
               ? 'cursor-crosshair'
               : 'cursor-pen'
           }`}

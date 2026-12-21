@@ -399,7 +399,7 @@ export function drawAxisOnCanvas(
   } = opts;
 
   const geo = getAxisGeometry(config, minX, minY, width, height);
-  const axisWidth = Math.max(0.8, lineWidth * 0.5);
+  const axisWidth = Math.max(0.5, lineWidth * 0.25);
   const strokeColor = isHoveredBlinking
     ? blinkOn
       ? isEraserMode
@@ -457,7 +457,7 @@ export function drawAxisOnCanvas(
     ctx.textBaseline = 'middle';
     for (const tick of ray.ticks) {
       ctx.beginPath();
-      ctx.lineWidth = Math.max(0.6, strokeWidth * 0.65);
+      ctx.lineWidth = Math.max(0.4, strokeWidth * 0.65);
       ctx.moveTo(tick.p1.x, tick.p1.y);
       ctx.lineTo(tick.p2.x, tick.p2.y);
       ctx.stroke();

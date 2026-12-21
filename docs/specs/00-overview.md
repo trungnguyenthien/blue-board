@@ -18,3 +18,4 @@
 - [03-pdf-module.md](./03-pdf-module.md) — Phân hệ View và Vẽ đè lên PDF.
 - [04-camera-module.md](./04-camera-module.md) — Phân hệ Camera quay thí nghiệm offline.
 - [05-tech-stack-architecture.md](./05-tech-stack-architecture.md) — Đề xuất công nghệ, cấu trúc thư mục và lưu trữ cục bộ.
+- [06-physics-drawing-tools-plan.md](./06-physics-drawing-tools-plan.md) — Kế hoạch chi tiết bộ công cụ vẽ Vật lý (Nhóm 1 đến Nhóm 5).

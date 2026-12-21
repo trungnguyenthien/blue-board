@@ -4,6 +4,7 @@ import { useBoardStore, type ViewType } from './store/useBoardStore';
 import { PaneHeader } from './components/layout/PaneHeader';
 import { TopDrawToolbar } from './components/layout/TopDrawToolbar';
 import { MathEditorModal } from './components/layout/MathEditorModal';
+import { ShapesLibraryModal } from './components/layout/ShapesLibraryModal';
 import { NotePanel } from './components/note/NotePanel';
 import { PdfPanel } from './components/pdf/PdfPanel';
 import { CameraPanel } from './components/camera/CameraPanel';
@@ -262,6 +263,7 @@ export function App() {
         )}
       </main>
       <MathEditorModal />
+      <ShapesLibraryModal />
     </div>
   );
 }

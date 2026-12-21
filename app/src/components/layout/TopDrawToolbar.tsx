@@ -1,60 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Axis3d, Box, MousePointer2, Pen, Minus, PaintBucket, Eraser, Sigma, Shapes } from 'lucide-react';
+import { Atom, MousePointer2, Pen, Minus, PaintBucket, Eraser, Sigma, Shapes } from 'lucide-react';
 import { useBoardStore, type DrawTool } from '../../store/useBoardStore';
-import { SHAPE_3D_OPTIONS, getShape3DGeometry, type Shape3DType } from '../../utils/shapes3d';
-import { generateWavePoints, type WaveType } from '../../utils/waveGenerator';
-import { XYZ_STYLE_OPTIONS, type AxisMode } from '../../utils/axes';
+import {
+  type ArrowHeadStyle,
+  type ArrowSize,
+  type LineDashStyle,
+} from '../../utils/physicsShapes';
 
-const WaveIcon: React.FC<{ type?: WaveType; cycles?: number; width?: number; height?: number; className?: string }> = ({
-  type = 'sin',
-  cycles = 1.5,
-  width = 14,
-  height = 14,
-  className,
+const LineStylePreviewIcon: React.FC<{ arrow: ArrowHeadStyle; dash: LineDashStyle; size?: number }> = ({
+  arrow,
+  dash,
+  size = 16,
 }) => {
-  const pts = generateWavePoints(type, cycles, 1.5, 2.5, width - 3, height - 5);
-  const d = pts
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
-    .join(' ');
+  const dashArr =
+    dash === 'dashed'
+      ? '3 2'
+      : dash === 'dotted'
+      ? '1 2'
+      : dash === 'dashdot'
+      ? '3.5 1.5 1 1.5'
+      : undefined;
   return (
     <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
+      width={size}
+      height={size}
+      viewBox="0 0 18 18"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.6}
+      strokeWidth={1.7}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={className}
     >
-      <path d={d} />
-    </svg>
-  );
-};
-
-const Shape3DIcon: React.FC<{ type: Shape3DType; size?: number }> = ({ type, size = 24 }) => {
-  const geo = getShape3DGeometry(type, 3, 3, 18, 18);
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-      {geo.paths.map((p, i) => {
-        const d =
-          p.points
-            .map((pt, j) => `${j === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
-            .join(' ') + (p.closed ? ' Z' : '');
-        return (
-          <path
-            key={i}
-            d={d}
-            strokeWidth={p.thin ? 1 : 1.6}
-            strokeDasharray={p.dashed ? '2.2 2' : undefined}
-            opacity={p.dashed ? 0.72 : 1}
-          />
-        );
-      })}
-      {geo.dots?.map((d, i) => (
-        <circle key={`dot-${i}`} cx={d.x} cy={d.y} r={1.1} fill="currentColor" stroke="none" />
-      ))}
+      <line x1="2.5" y1="14.5" x2="15.5" y2="3.5" strokeDasharray={dashArr} />
+      {(arrow === 'end' || arrow === 'both') && <path d="M11 3.2 L15.5 3.5 L14.5 8" />}
+      {arrow === 'both' && <path d="M7 14.8 L2.5 14.5 L3.5 10" />}
+      {arrow === 'middle' && <path d="M7 6.8 L11 7.2 L9.8 11" />}
     </svg>
   );
 };
@@ -83,58 +63,33 @@ export const TopDrawToolbar: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
-    activeShape3D,
-    waveType,
-    waveCycles,
-    activeAxisConfig,
+    lineStyle,
+    lastShapeTool,
     setTool,
     setColor,
     setStrokeWidth,
     toggleShapeRecognition,
-    setActiveShape3D,
-    setWaveType,
-    setWaveCycles,
-    setActiveAxisConfig,
+    setLineStyle,
     setMathModalOpen,
+    setShapesModalOpen,
   } = useBoardStore();
 
-  const [show3DMenu, setShow3DMenu] = useState(false);
-  const [showWaveMenu, setShowWaveMenu] = useState(false);
-  const [showAxisMenu, setShowAxisMenu] = useState(false);
-  const menu3DRef = useRef<HTMLDivElement | null>(null);
-  const menuWaveRef = useRef<HTMLDivElement | null>(null);
-  const menuAxisRef = useRef<HTMLDivElement | null>(null);
+  const [showLineMenu, setShowLineMenu] = useState(false);
+  const menuLineRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!show3DMenu && !showWaveMenu && !showAxisMenu) return;
+    if (!showLineMenu) return;
     const onOutsideClick = (e: MouseEvent) => {
-      if (show3DMenu && menu3DRef.current && !menu3DRef.current.contains(e.target as Node)) {
-        setShow3DMenu(false);
-      }
-      if (showWaveMenu && menuWaveRef.current && !menuWaveRef.current.contains(e.target as Node)) {
-        setShowWaveMenu(false);
-      }
-      if (showAxisMenu && menuAxisRef.current && !menuAxisRef.current.contains(e.target as Node)) {
-        setShowAxisMenu(false);
+      if (menuLineRef.current && !menuLineRef.current.contains(e.target as Node)) {
+        setShowLineMenu(false);
       }
     };
     window.addEventListener('mousedown', onOutsideClick);
     return () => window.removeEventListener('mousedown', onOutsideClick);
-  }, [show3DMenu, showWaveMenu, showAxisMenu]);
+  }, [showLineMenu]);
 
-  // Hold-key tool switching: W=pen, E=line, R=fill, T=eraser, Y=shape3d, U=wave, I=axis; release -> select (Q)
+  // Hold-key tool switching: W=pen, E=line, R=fill, T=eraser, Y/O=last shape tool, U=wave, I=axis; release -> select (Q)
   useEffect(() => {
-    const keyMap: Record<string, DrawTool> = {
-      q: 'select',
-      w: 'pen',
-      e: 'line',
-      r: 'fill',
-      t: 'eraser',
-      y: 'shape3d',
-      u: 'wave',
-      i: 'axis',
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -146,15 +101,20 @@ export const TopDrawToolbar: React.FC = () => {
         }
         return;
       }
-      const mapped = keyMap[e.key.toLowerCase()];
-      if (mapped) {
-        setTool(mapped);
-      }
+      const k = e.key.toLowerCase();
+      if (k === 'q') setTool('select');
+      else if (k === 'w') setTool('pen');
+      else if (k === 'e') setTool('line');
+      else if (k === 'r') setTool('fill');
+      else if (k === 't') setTool('eraser');
+      else if (k === 'y' || k === 'o') setTool(useBoardStore.getState().lastShapeTool);
+      else if (k === 'u') setTool('wave');
+      else if (k === 'i') setTool('axis');
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'e' || k === 'r' || k === 't' || k === 'y' || k === 'u' || k === 'i') {
+      if (k === 'w' || k === 'e' || k === 'r' || k === 't' || k === 'y' || k === 'u' || k === 'i' || k === 'o') {
         setTool('select');
       }
     };
@@ -179,298 +139,189 @@ export const TopDrawToolbar: React.FC = () => {
     { id: 'eraser', icon: <Eraser className="w-3.5 h-3.5" />, label: 'Tẩy nét (Giữ T)' },
   ];
 
+  const isLibraryToolActive =
+    tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics';
+
+  const lastToolName =
+    lastShapeTool === 'shape3d'
+      ? 'Khối 3D'
+      : lastShapeTool === 'axis'
+      ? 'Hệ trục / Đồ thị'
+      : lastShapeTool === 'wave'
+      ? 'Sóng'
+      : 'Vật thể Vật lý';
+
   return (
     <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-xl">
       {/* Tool selection */}
       <div className="flex items-center gap-1 pr-2 border-r border-slate-700">
-        {tools.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTool(t.id)}
-            title={t.label}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              tool === t.id
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            {t.icon}
-          </button>
-        ))}
-        <div className="relative" ref={menu3DRef}>
-          <button
-            onClick={() => {
-              setShowWaveMenu(false);
-              setShowAxisMenu(false);
-              setShow3DMenu((prev) => !prev);
-            }}
-            title="Vẽ khối 3D (Giữ Y)"
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              tool === 'shape3d'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            <Box className="w-3.5 h-3.5" />
-          </button>
-
-          {show3DMenu && (
-            <div className="absolute left-0 top-9 z-50 w-44 p-1.5 bg-slate-800 border border-slate-700 rounded-xl shadow-xl grid grid-cols-3 gap-1">
-              {SHAPE_3D_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => {
-                    setActiveShape3D(opt.id);
-                    setTool('shape3d');
-                    setShow3DMenu(false);
-                  }}
-                  title={opt.label}
-                  className={`flex items-center justify-center p-2 rounded-lg transition-colors cursor-pointer ${
-                    activeShape3D === opt.id && tool === 'shape3d'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-200 hover:bg-slate-700'
-                  }`}
-                >
-                  <Shape3DIcon type={opt.id} size={26} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="relative" ref={menuWaveRef}>
-          <button
-            onClick={() => {
-              setShow3DMenu(false);
-              setShowAxisMenu(false);
-              setShowWaveMenu((prev) => !prev);
-            }}
-            title="Vẽ đường sóng sin/cos (Giữ U)"
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              tool === 'wave'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            <WaveIcon type={waveType} cycles={1.5} width={14} height={14} />
-          </button>
-
-          {showWaveMenu && (
-            <div className="absolute left-0 top-9 z-50 w-56 p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-xl space-y-2.5 text-xs text-slate-200">
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['sin', 'cos'] as WaveType[]).map((wt) => (
-                  <button
-                    key={wt}
-                    onClick={() => {
-                      setWaveType(wt);
-                      setTool('wave');
-                    }}
-                    className={`py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
-                      waveType === wt
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                    }`}
-                  >
-                    {wt}
-                  </button>
-                ))}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-slate-400">Số bước sóng</span>
-                  <input
-                    type="number"
-                    min={0.25}
-                    max={20}
-                    step={0.5}
-                    value={waveCycles}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      if (!Number.isNaN(val)) {
-                        setWaveCycles(val);
-                      }
-                    }}
-                    className="w-16 px-1.5 py-1 rounded bg-slate-900 border border-slate-600 text-right text-slate-100 outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
-                  {[1, 1.5, 2, 3, 4].map((preset) => (
-                    <button
-                      key={preset}
-                      onClick={() => {
-                        setWaveCycles(preset);
-                        setTool('wave');
-                      }}
-                      className={`flex-1 py-1 rounded text-[11px] transition-colors cursor-pointer ${
-                        waveCycles === preset
-                          ? 'bg-blue-600 text-white font-medium'
-                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-blue-400 flex items-center justify-center relative">
-                <div className="absolute left-2 right-2 top-1/2 border-t border-dashed border-slate-600" />
-                <WaveIcon type={waveType} cycles={waveCycles} width={180} height={38} className="relative" />
-              </div>
-
+        {tools.map((t) =>
+          t.id === 'line' ? (
+            <div key={t.id} className="relative" ref={menuLineRef}>
               <button
                 onClick={() => {
-                  setTool('wave');
-                  setShowWaveMenu(false);
+                  setShowLineMenu((prev) => !prev);
+                  setTool('line');
                 }}
-                className="w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium cursor-pointer"
+                title="Đường thẳng / Vectơ / Nét đứt (Giữ E)"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  tool === 'line'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-700'
+                }`}
               >
-                Chọn công cụ sóng
+                {lineStyle.arrow === 'none' && lineStyle.dash === 'solid' ? (
+                  <Minus className="w-3.5 h-3.5 -rotate-45" />
+                ) : (
+                  <LineStylePreviewIcon arrow={lineStyle.arrow} dash={lineStyle.dash} size={14} />
+                )}
               </button>
-            </div>
-          )}
-        </div>
-        <div className="relative" ref={menuAxisRef}>
-          <button
-            onClick={() => {
-              setShow3DMenu(false);
-              setShowWaveMenu(false);
-              setShowAxisMenu((prev) => !prev);
-            }}
-            title="Vẽ hệ trục tọa độ XY / XYZ (Giữ I)"
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              tool === 'axis'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            <Axis3d className="w-3.5 h-3.5" />
-          </button>
 
-          {showAxisMenu && (
-            <div className="absolute left-0 top-9 z-50 w-72 p-3 bg-slate-800 border border-slate-700 rounded-xl shadow-xl space-y-2.5 text-xs text-slate-200">
-              {/* XY / XYZ mode switch */}
-              <div className="grid grid-cols-2 gap-1.5">
-                {(['xy', 'xyz'] as AxisMode[]).map((m) => (
-                  <button
-                    key={m}
-                    onClick={() => setActiveAxisConfig({ mode: m })}
-                    className={`py-1.5 rounded-lg font-medium uppercase transition-colors cursor-pointer ${
-                      activeAxisConfig.mode === m
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-
-              {/* XYZ 3D projection styles */}
-              {activeAxisConfig.mode === 'xyz' && (
-                <div className="space-y-1">
-                  <div className="text-[11px] text-slate-400">Kiểu hiển thị 3D</div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {XYZ_STYLE_OPTIONS.map((st) => (
-                      <button
-                        key={st.id}
-                        title={st.desc}
-                        onClick={() => setActiveAxisConfig({ xyzStyle: st.id })}
-                        className={`px-1.5 py-1 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                          activeAxisConfig.xyzStyle === st.id
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
+              {showLineMenu && (
+                <div className="absolute left-0 top-9 z-50 w-56 p-2.5 bg-slate-800 border border-slate-700 rounded-xl shadow-xl space-y-2.5 text-xs text-slate-200">
+                  <div>
+                    <div className="text-[10px] text-slate-400 mb-1">Đầu mũi tên / Vectơ</div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          { id: 'none', label: 'Đoạn thẳng' },
+                          { id: 'end', label: '1 đầu (Vectơ)' },
+                          { id: 'both', label: '2 đầu (Kích thước)' },
+                          { id: 'middle', label: 'Ở giữa (Tia sáng)' },
+                        ] as { id: ArrowHeadStyle; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          title={opt.label}
+                          onClick={() => {
+                            setLineStyle({ arrow: opt.id });
+                            setTool('line');
+                          }}
+                          className={`py-1 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                            lineStyle.arrow === opt.id
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                          }`}
+                        >
+                          <LineStylePreviewIcon arrow={opt.id} dash="solid" size={16} />
+                        </button>
+                      ))}
+                    </div>
                   </div>
+
+                  {lineStyle.arrow !== 'none' && (
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button
+                          title="Mũi nhọn mở (V)"
+                          onClick={() => setLineStyle({ arrowFilled: false })}
+                          className={`px-2 py-0.5 rounded text-[10px] cursor-pointer ${
+                            !lineStyle.arrowFilled ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          V
+                        </button>
+                        <button
+                          title="Tam giác đặc (▶)"
+                          onClick={() => setLineStyle({ arrowFilled: true })}
+                          className={`px-2 py-0.5 rounded text-[10px] cursor-pointer ${
+                            lineStyle.arrowFilled ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          ▶
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {(['sm', 'md', 'lg'] as ArrowSize[]).map((sz) => (
+                          <button
+                            key={sz}
+                            title={`Cỡ mũi tên ${sz.toUpperCase()}`}
+                            onClick={() => setLineStyle({ arrowSize: sz })}
+                            className={`px-1.5 py-0.5 rounded text-[10px] uppercase cursor-pointer ${
+                              lineStyle.arrowSize === sz ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'
+                            }`}
+                          >
+                            {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="text-[10px] text-slate-400 mb-1">Kiểu nét</div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          { id: 'solid', label: 'Nét liền' },
+                          { id: 'dashed', label: 'Đứt dài' },
+                          { id: 'dotted', label: 'Đứt ngắn' },
+                          { id: 'dashdot', label: 'Chấm gạch' },
+                        ] as { id: LineDashStyle; label: string }[]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          title={opt.label}
+                          onClick={() => setLineStyle({ dash: opt.id })}
+                          className={`py-1 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                            lineStyle.dash === opt.id
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                          }`}
+                        >
+                          <LineStylePreviewIcon arrow="none" dash={opt.id} size={16} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer pt-0.5">
+                    <span>Nét mảnh 50% (đường gióng)</span>
+                    <input
+                      type="checkbox"
+                      checked={lineStyle.thin}
+                      onChange={(e) => setLineStyle({ thin: e.target.checked })}
+                      className="accent-blue-500 cursor-pointer"
+                    />
+                  </label>
                 </div>
               )}
-
-              {/* Tick numbers toggle */}
-              <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
-                <span>Hiện số trên vạch</span>
-                <input
-                  type="checkbox"
-                  checked={activeAxisConfig.showTickNumbers}
-                  onChange={(e) => setActiveAxisConfig({ showTickNumbers: e.target.checked })}
-                  className="accent-blue-500 cursor-pointer"
-                />
-              </label>
-
-              {/* Per-axis min / max / unit settings */}
-              <div className="space-y-1.5">
-                <div className="grid grid-cols-[18px_1fr_1fr_1.2fr] gap-1.5 text-[10px] text-slate-400 px-0.5">
-                  <span />
-                  <span>Min</span>
-                  <span>Max</span>
-                  <span>Đơn vị</span>
-                </div>
-                {(
-                  activeAxisConfig.mode === 'xyz'
-                    ? (['X', 'Y', 'Z'] as const)
-                    : (['X', 'Y'] as const)
-                ).map((axis) => {
-                  const minKey = `min${axis}` as 'minX' | 'minY' | 'minZ';
-                  const maxKey = `max${axis}` as 'maxX' | 'maxY' | 'maxZ';
-                  const unitKey = `unit${axis}` as 'unitX' | 'unitY' | 'unitZ';
-                  return (
-                    <div key={axis} className="grid grid-cols-[18px_1fr_1fr_1.2fr] gap-1.5 items-center">
-                      <span className="font-semibold text-slate-300">{axis}</span>
-                      <input
-                        type="number"
-                        min={-15}
-                        max={0}
-                        step={1}
-                        value={activeAxisConfig[minKey]}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          if (!Number.isNaN(val)) {
-                            setActiveAxisConfig({ [minKey]: Math.min(0, Math.max(-15, val)) });
-                          }
-                        }}
-                        className="w-full px-1.5 py-1 rounded bg-slate-900 border border-slate-600 text-right text-slate-100 outline-none focus:border-blue-500"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={15}
-                        step={1}
-                        value={activeAxisConfig[maxKey]}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value, 10);
-                          if (!Number.isNaN(val)) {
-                            setActiveAxisConfig({ [maxKey]: Math.min(15, Math.max(0, val)) });
-                          }
-                        }}
-                        className="w-full px-1.5 py-1 rounded bg-slate-900 border border-slate-600 text-right text-slate-100 outline-none focus:border-blue-500"
-                      />
-                      <input
-                        type="text"
-                        value={activeAxisConfig[unitKey]}
-                        onChange={(e) => setActiveAxisConfig({ [unitKey]: e.target.value })}
-                        placeholder="cm, s..."
-                        className="w-full px-1.5 py-1 rounded bg-slate-900 border border-slate-600 text-right text-slate-100 outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              <button
-                onClick={() => {
-                  setTool('axis');
-                  setShowAxisMenu(false);
-                }}
-                className="w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium cursor-pointer"
-              >
-                Chọn công cụ hệ trục
-              </button>
             </div>
-          )}
-        </div>
+          ) : (
+            <button
+              key={t.id}
+              onClick={() => {
+                setShowLineMenu(false);
+                setTool(t.id);
+              }}
+              title={t.label}
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                tool === t.id
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              {t.icon}
+            </button>
+          )
+        )}
+
+        {/* Single Unified Button: 3D Shapes, Graphs/Axes, Waves & Physics Library */}
+        <button
+          onClick={() => {
+            setShowLineMenu(false);
+            setShapesModalOpen(true);
+          }}
+          title={`Thư viện Hình 3D, Đồ thị, Sóng & Vật lý — Giữ Y/O vẽ nhanh: ${lastToolName}`}
+          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+            isLibraryToolActive
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'text-sky-300 hover:bg-slate-700 hover:text-white'
+          }`}
+        >
+          <Atom className="w-3.5 h-3.5" />
+        </button>
+
         <button
           onClick={toggleShapeRecognition}
           title={

@@ -1,4 +1,4 @@
-export type WaveType = 'sin' | 'cos';
+export type WaveType = 'sin' | 'cos' | 'standing';
 
 export interface WavePoint {
   x: number;

@@ -52,23 +52,15 @@ const COLORS = [
   { name: 'Hồng', value: '#ec4899' },
 ];
 
-const WIDTHS = [
-  { label: 'Mảnh', value: 2 },
-  { label: 'Vừa', value: 4 },
-  { label: 'Đậm', value: 8 },
-];
-
 export const TopDrawToolbar: React.FC = () => {
   const {
     tool,
     color,
-    strokeWidth,
     shapeRecognition,
     pencilOnlyMode,
     lineStyle,
     setTool,
     setColor,
-    setStrokeWidth,
     toggleShapeRecognition,
     togglePencilOnlyMode,
     setLineStyle,
@@ -380,7 +372,7 @@ export const TopDrawToolbar: React.FC = () => {
       </div>
 
       {/* Color selection */}
-      <div className="flex items-center gap-1.5 px-1.5 border-r border-slate-700">
+      <div className="flex items-center gap-1.5 px-1.5">
         {COLORS.map((c, idx) => (
           <button
             key={c.value}
@@ -396,27 +388,6 @@ export const TopDrawToolbar: React.FC = () => {
             }`}
             style={{ backgroundColor: c.value }}
           />
-        ))}
-      </div>
-
-      {/* Stroke width */}
-      <div className="flex items-center gap-1">
-        {WIDTHS.map((w) => (
-          <button
-            key={w.value}
-            onClick={() => setStrokeWidth(w.value)}
-            title={w.label}
-            className={`w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer ${
-              strokeWidth === w.value
-                ? 'bg-slate-600 text-white'
-                : 'text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            <span
-              className="rounded-full bg-current"
-              style={{ width: w.value + 3, height: w.value + 3 }}
-            />
-          </button>
         ))}
       </div>
     </div>

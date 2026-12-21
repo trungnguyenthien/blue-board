@@ -232,7 +232,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
 
   tool: 'select',
   color: '#1d4ed8',
-  strokeWidth: 3,
+  strokeWidth: 2,
   shapeRecognition: true,
   pencilOnlyMode: false,
   activeShape3D: 'cuboid',

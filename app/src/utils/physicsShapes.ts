@@ -309,7 +309,14 @@ export type PhysicsShapeKind =
   | 'magnet'
   | 'coil_3d'
   | 'curve_preset'
-  | 'radiation';
+  | 'radiation'
+  // 6 hình thể cuối cùng hoàn thiện CTGDPT 2018 (10–12)
+  | 'circular_motion'
+  | 'energy_bar'
+  | 'electric_dipole'
+  | 'straight_wire_b'
+  | 'phase_change'
+  | 'nucleus';
 
 export type CircuitComponentType =
   | 'resistor'
@@ -507,6 +514,31 @@ export interface PhysicsShapeConfig {
   // Radiation deflection (Tia α, β, γ)
   radLabels: boolean;
   radFieldBox: boolean;
+
+  // Circular motion (Chuyển động tròn đều)
+  circAngle: number;
+  circClockwise: boolean;
+  circShowRadius: boolean;
+  circCenterLabel: 'aht' | 'Fht';
+
+  // Energy bar chart (Biểu đồ thanh năng lượng)
+  energyKeRatio: number;
+
+  // Electric dipole / 2 charges (Lưỡng cực điện / 2 điện tích)
+  dipoleMode: 'opposite' | 'same';
+  dipoleEquipotential: boolean;
+
+  // Straight wire magnetic field (Dây thẳng mang dòng điện + đường sức B)
+  wireDirUp: boolean;
+  wireRings: number;
+
+  // Phase change graph (Đồ thị chuyển thể)
+  phaseShowLabels: boolean;
+  phaseShowGuides: boolean;
+
+  // Nucleus cluster (Mô hình hạt nhân)
+  nucleusSize: 'sm' | 'md' | 'lg';
+  nucleusShowPlus: boolean;
 }
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
@@ -649,6 +681,25 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
 
   radLabels: true,
   radFieldBox: true,
+
+  circAngle: 45,
+  circClockwise: false,
+  circShowRadius: true,
+  circCenterLabel: 'aht',
+
+  energyKeRatio: 60,
+
+  dipoleMode: 'opposite',
+  dipoleEquipotential: false,
+
+  wireDirUp: true,
+  wireRings: 2,
+
+  phaseShowLabels: true,
+  phaseShowGuides: true,
+
+  nucleusSize: 'md',
+  nucleusShowPlus: true,
 };
 
 export function getPhysicsInteractionMode(
@@ -3045,6 +3096,361 @@ function buildRadiation(out: RenderPrimitives, config: PhysicsShapeConfig, point
 }
 
 // ============================================================
+// 6 hình thể cuối cùng (Hoàn thiện CTGDPT 2018: Lớp 10 – 12)
+// ============================================================
+
+function quadBezierPts(p0: PhysPoint, p1: PhysPoint, p2: PhysPoint, steps = 20): PhysPoint[] {
+  const pts: PhysPoint[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const mt = 1 - t;
+    pts.push({
+      x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
+      y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y,
+    });
+  }
+  return pts;
+}
+
+function buildCircularMotion(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 20) return;
+
+  const size = Math.min(b.width, b.height);
+  const cx = b.cx;
+  const cy = b.cy;
+  const r = size * 0.34;
+  const objR = Math.max(4, Math.min(8, r * 0.14));
+
+  // Dashed circular trajectory + center O
+  out.arcs.push({ cx, cy, r, startAngle: 0, endAngle: Math.PI * 2, dash: [5, 4], widthFactor: 0.65, alphaFactor: 0.8 });
+  out.circles.push({ cx, cy, r: Math.max(2, r * 0.06), filled: true });
+  out.labels.push({ x: cx - 10, y: cy + 9, text: 'O', sizeFactor: 0.82 });
+
+  const rad = (-(config.circAngle ?? 45) * Math.PI) / 180;
+  const px = cx + Math.cos(rad) * r;
+  const py = cy + Math.sin(rad) * r;
+
+  if (config.circShowRadius) {
+    out.segments.push({ x1: cx, y1: cy, x2: px, y2: py, dash: [3, 3], widthFactor: 0.5, alphaFactor: 0.7 });
+    out.labels.push({
+      x: (cx + px) / 2 - Math.sin(rad) * 10,
+      y: (cy + py) / 2 + Math.cos(rad) * 10,
+      text: 'R',
+      sizeFactor: 0.78,
+    });
+  }
+
+  // Moving mass particle
+  out.circles.push({ cx: px, cy: py, r: objR, filled: true });
+
+  // Tangential velocity v
+  const vDir = rad + (config.circClockwise ? Math.PI / 2 : -Math.PI / 2);
+  const vLen = Math.max(18, r * 0.72);
+  const vEnd = { x: px + Math.cos(vDir) * vLen, y: py + Math.sin(vDir) * vLen };
+  out.segments.push({ x1: px, y1: py, x2: vEnd.x, y2: vEnd.y, widthFactor: 1.05 });
+  pushArrowLines(out, vEnd, vDir, 7, 3.5, 1.05);
+  out.labels.push({ x: vEnd.x + Math.cos(vDir) * 9, y: vEnd.y + Math.sin(vDir) * 9, text: 'v', sizeFactor: 0.88 });
+
+  // Centripetal acceleration / force toward O
+  const aDir = rad + Math.PI;
+  const aLen = Math.max(16, r * 0.58);
+  const aEnd = { x: px + Math.cos(aDir) * aLen, y: py + Math.sin(aDir) * aLen };
+  out.segments.push({ x1: px, y1: py, x2: aEnd.x, y2: aEnd.y, widthFactor: 1.05 });
+  pushArrowLines(out, aEnd, aDir, 7, 3.5, 1.05);
+  const cLbl = config.circCenterLabel === 'Fht' ? 'Fht' : 'aht';
+  out.labels.push({
+    x: (px + aEnd.x) / 2 + Math.cos(vDir) * -12,
+    y: (py + aEnd.y) / 2 + Math.sin(vDir) * -12,
+    text: cLbl,
+    sizeFactor: 0.78,
+  });
+
+  // Right angle corner mark between v and aht
+  const sq = Math.max(5, Math.min(9, r * 0.16));
+  const p1 = { x: px + Math.cos(vDir) * sq, y: py + Math.sin(vDir) * sq };
+  const p2 = { x: px + Math.cos(aDir) * sq, y: py + Math.sin(aDir) * sq };
+  const pc = { x: p1.x + Math.cos(aDir) * sq, y: p1.y + Math.sin(aDir) * sq };
+  out.segments.push(
+    { x1: p1.x, y1: p1.y, x2: pc.x, y2: pc.y, widthFactor: 0.5 },
+    { x1: p2.x, y1: p2.y, x2: pc.x, y2: pc.y, widthFactor: 0.5 }
+  );
+}
+
+function buildEnergyBar(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 28 || b.height < 22) return;
+
+  const baseY = b.maxY - 14;
+  const maxBarH = Math.max(16, baseY - b.minY - 8);
+  const topW = baseY - maxBarH;
+
+  // Baseline axis
+  out.segments.push({ x1: b.minX, y1: baseY, x2: b.maxX, y2: baseY, widthFactor: 0.9 });
+  // Conservation dashed line across top of total mechanical energy W
+  out.segments.push({ x1: b.minX + 4, y1: topW, x2: b.maxX - 4, y2: topW, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.65 });
+
+  const kePct = Math.max(0, Math.min(100, config.energyKeRatio ?? 60)) / 100;
+  const pePct = 1 - kePct;
+  const barW = Math.min(34, b.width * 0.2);
+  const bars = [
+    { cx: b.minX + b.width * 0.2, h: maxBarH * kePct, lbl: 'Wđ', fill: true },
+    { cx: b.minX + b.width * 0.5, h: maxBarH * pePct, lbl: 'Wt', fill: false },
+    { cx: b.minX + b.width * 0.8, h: maxBarH, lbl: 'W', fill: false },
+  ];
+
+  for (const bar of bars) {
+    const xL = bar.cx - barW / 2;
+    const xR = bar.cx + barW / 2;
+    const yT = baseY - bar.h;
+    if (bar.h > 1) {
+      out.polygons.push({
+        points: [
+          { x: xL, y: yT },
+          { x: xR, y: yT },
+          { x: xR, y: baseY },
+          { x: xL, y: baseY },
+        ],
+        closed: true,
+        widthFactor: 0.9,
+      });
+      if (bar.fill) {
+        // Diagonal hatch inside Wđ bar to distinguish visually
+        addHatchAlongSegment(out, { x: xL, y: baseY }, { x: xR, y: baseY }, true, 7, Math.min(bar.h * 0.9, barW * 0.5), 45);
+      }
+    }
+    out.labels.push({ x: bar.cx, y: baseY + 10, text: bar.lbl, sizeFactor: 0.82 });
+  }
+}
+
+function buildElectricDipole(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 32 || b.height < 22) return;
+
+  const isOpp = config.dipoleMode === 'opposite';
+  const r = Math.max(8, Math.min(14, Math.min(b.width * 0.1, b.height * 0.18)));
+  const c1 = { x: b.minX + b.width * 0.24, y: b.cy };
+  const c2 = { x: b.maxX - b.width * 0.24, y: b.cy };
+
+  // Two charge circles
+  const drawCharge = (c: PhysPoint, pos: boolean) => {
+    out.circles.push({ cx: c.x, cy: c.y, r });
+    const sh = r * 0.5;
+    out.segments.push({ x1: c.x - sh, y1: c.y, x2: c.x + sh, y2: c.y, widthFactor: 1 });
+    if (pos) out.segments.push({ x1: c.x, y1: c.y - sh, x2: c.x, y2: c.y + sh, widthFactor: 1 });
+  };
+  drawCharge(c1, true);
+  drawCharge(c2, !isOpp);
+
+  if (config.dipoleEquipotential) {
+    out.arcs.push(
+      { cx: c1.x, cy: c1.y, r: r * 1.9, startAngle: 0, endAngle: Math.PI * 2, dash: [3, 3], widthFactor: 0.45, alphaFactor: 0.6 },
+      { cx: c2.x, cy: c2.y, r: r * 1.9, startAngle: 0, endAngle: Math.PI * 2, dash: [3, 3], widthFactor: 0.45, alphaFactor: 0.6 }
+    );
+  }
+
+  if (isOpp) {
+    // Central straight line + → −
+    out.segments.push({ x1: c1.x + r, y1: c1.y, x2: c2.x - r, y2: c2.y, widthFactor: 0.6 });
+    pushArrowLines(out, { x: b.cx, y: b.cy }, 0, 5.5, 2.8, 0.6);
+
+    // 2 upper & 2 lower curved field lines
+    for (const sgn of [-1, 1]) {
+      for (const hFrac of [0.36, 0.72]) {
+        const p0 = { x: c1.x + Math.cos(sgn * 0.6) * r, y: c1.y + Math.sin(sgn * 0.6) * r };
+        const p2 = { x: c2.x - Math.cos(sgn * 0.6) * r, y: c2.y + Math.sin(sgn * 0.6) * r };
+        const ctrl = { x: b.cx, y: b.cy + sgn * b.height * hFrac };
+        const pts = quadBezierPts(p0, ctrl, p2, 18);
+        out.polygons.push({ points: pts, closed: false, widthFactor: 0.58 });
+        const mid = pts[9];
+        const next = pts[10];
+        pushArrowLines(out, mid, Math.atan2(next.y - mid.y, next.x - mid.x), 5, 2.5, 0.58);
+      }
+    }
+  } else {
+    // Repelling same-sign charges (+ / +)
+    out.segments.push({
+      x1: b.cx,
+      y1: b.minY + 4,
+      x2: b.cx,
+      y2: b.maxY - 4,
+      dash: [4, 4],
+      widthFactor: 0.45,
+      alphaFactor: 0.5,
+    });
+    for (const sgn of [-1, 1]) {
+      // Left curves bending away
+      const lp0 = { x: c1.x + r * 0.7, y: c1.y + sgn * r * 0.7 };
+      const lCtrl = { x: b.cx - b.width * 0.08, y: b.cy + sgn * b.height * 0.14 };
+      const lp2 = { x: b.cx - b.width * 0.05, y: b.cy + sgn * b.height * 0.46 };
+      const lPts = quadBezierPts(lp0, lCtrl, lp2, 16);
+      out.polygons.push({ points: lPts, closed: false, widthFactor: 0.58 });
+      pushArrowLines(out, lPts[8], Math.atan2(lPts[9].y - lPts[8].y, lPts[9].x - lPts[8].x), 5, 2.5, 0.58);
+
+      // Right curves bending away
+      const rp0 = { x: c2.x - r * 0.7, y: c2.y + sgn * r * 0.7 };
+      const rCtrl = { x: b.cx + b.width * 0.08, y: b.cy + sgn * b.height * 0.14 };
+      const rp2 = { x: b.cx + b.width * 0.05, y: b.cy + sgn * b.height * 0.46 };
+      const rPts = quadBezierPts(rp0, rCtrl, rp2, 16);
+      out.polygons.push({ points: rPts, closed: false, widthFactor: 0.58 });
+      pushArrowLines(out, rPts[8], Math.atan2(rPts[9].y - rPts[8].y, rPts[9].x - rPts[8].x), 5, 2.5, 0.58);
+    }
+    // Outer straight rays
+    out.segments.push(
+      { x1: c1.x - r, y1: c1.y, x2: b.minX + 4, y2: c1.y, widthFactor: 0.58 },
+      { x1: c2.x + r, y1: c2.y, x2: b.maxX - 4, y2: c2.y, widthFactor: 0.58 }
+    );
+    pushArrowLines(out, { x: (c1.x - r + b.minX + 4) / 2, y: c1.y }, Math.PI, 5, 2.5, 0.58);
+    pushArrowLines(out, { x: (c2.x + r + b.maxX - 4) / 2, y: c2.y }, 0, 5, 2.5, 0.58);
+  }
+}
+
+function buildStraightWireB(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 22 || b.height < 22) return;
+
+  const cx = b.cx;
+  const cy = b.cy;
+  const up = config.wireDirUp;
+
+  // Vertical current wire
+  out.segments.push({ x1: cx, y1: b.minY + 4, x2: cx, y2: b.maxY - 4, widthFactor: 1.4 });
+  const tipY = up ? b.minY + 14 : b.maxY - 14;
+  pushArrowLines(out, { x: cx, y: tipY }, up ? -Math.PI / 2 : Math.PI / 2, 7, 3.5, 1.2);
+  out.labels.push({ x: cx + 10, y: tipY + (up ? 4 : -4), text: 'I', sizeFactor: 0.88 });
+
+  // Concentric horizontal ellipses (front solid, back dashed)
+  const rings = Math.min(3, Math.max(1, Math.round(config.wireRings || 2)));
+  for (let i = 1; i <= rings; i++) {
+    const frac = i / rings;
+    const rx = b.width * (0.2 + frac * 0.28);
+    const ry = rx * 0.34;
+    const front: PhysPoint[] = [];
+    const back: PhysPoint[] = [];
+    for (let s = 0; s <= 20; s++) {
+      const a = (s / 20) * Math.PI;
+      front.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+      back.push({ x: cx - Math.cos(a) * rx, y: cy - Math.sin(a) * ry });
+    }
+    out.polygons.push({ points: front, closed: false, widthFactor: 0.65 });
+    out.polygons.push({ points: back, closed: false, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.65 });
+
+    // Right-hand rule: I UP -> front goes LEFT→RIGHT (CCW from above)
+    const arrowPt = { x: cx, y: cy + ry };
+    pushArrowLines(out, arrowPt, up ? 0 : Math.PI, 6, 3, 0.7);
+  }
+  out.labels.push({ x: b.maxX - 8, y: cy + 8, text: 'B', sizeFactor: 0.82 });
+}
+
+function buildPhaseChange(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 32 || b.height < 24) return;
+
+  const ox = b.minX + 18;
+  const oy = b.maxY - 14;
+  const w = b.maxX - ox - 6;
+  const h = oy - b.minY - 8;
+
+  // Axes t° (vertical) and t (horizontal)
+  out.segments.push(
+    { x1: ox, y1: oy, x2: ox, y2: b.minY + 2, widthFactor: 0.6 },
+    { x1: ox, y1: oy, x2: b.maxX - 2, y2: oy, widthFactor: 0.6 }
+  );
+  pushArrowLines(out, { x: ox, y: b.minY + 2 }, -Math.PI / 2, 6, 3, 0.6);
+  pushArrowLines(out, { x: b.maxX - 2, y: oy }, 0, 6, 3, 0.6);
+
+  const p0 = { x: ox, y: oy - h * 0.06 };
+  const p1 = { x: ox + w * 0.16, y: oy - h * 0.28 };
+  const p2 = { x: ox + w * 0.36, y: oy - h * 0.28 };
+  const p3 = { x: ox + w * 0.58, y: oy - h * 0.7 };
+  const p4 = { x: ox + w * 0.8, y: oy - h * 0.7 };
+  const p5 = { x: ox + w * 0.96, y: oy - h * 0.94 };
+
+  out.polygons.push({ points: [p0, p1, p2, p3, p4, p5], closed: false, widthFactor: 1.05 });
+
+  if (config.phaseShowGuides) {
+    out.segments.push(
+      { x1: ox, y1: p1.y, x2: p1.x, y2: p1.y, dash: [3, 3], widthFactor: 0.45, alphaFactor: 0.7 },
+      { x1: ox, y1: p3.y, x2: p3.x, y2: p3.y, dash: [3, 3], widthFactor: 0.45, alphaFactor: 0.7 }
+    );
+  }
+
+  if (config.phaseShowLabels) {
+    out.labels.push(
+      { x: ox - 11, y: b.minY + 6, text: 't°', sizeFactor: 0.76 },
+      { x: b.maxX - 6, y: oy + 10, text: 't', sizeFactor: 0.76 },
+      { x: ox - 11, y: p1.y, text: '0', sizeFactor: 0.68 },
+      { x: ox - 12, y: p3.y, text: '100', sizeFactor: 0.65 },
+      { x: (p1.x + p2.x) / 2, y: p1.y - 8, text: 'nc', sizeFactor: 0.68 },
+      { x: (p3.x + p4.x) / 2, y: p3.y - 8, text: 'sôi', sizeFactor: 0.68 }
+    );
+  }
+}
+
+function buildNucleus(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 18 || b.height < 18) return;
+
+  const size = Math.min(b.width, b.height);
+  const cx = b.cx;
+  const cy = b.cy;
+
+  const layout =
+    config.nucleusSize === 'sm'
+      ? [
+          { x: -0.5, y: -0.45, p: true },
+          { x: 0.5, y: -0.45, p: false },
+          { x: -0.5, y: 0.45, p: false },
+          { x: 0.5, y: 0.45, p: true },
+        ]
+      : config.nucleusSize === 'lg'
+      ? [
+          { x: 0, y: 0, p: true },
+          { x: 1, y: 0, p: false },
+          { x: -1, y: 0, p: false },
+          { x: 0.5, y: 0.86, p: true },
+          { x: -0.5, y: 0.86, p: false },
+          { x: 0.5, y: -0.86, p: false },
+          { x: -0.5, y: -0.86, p: true },
+          { x: 1.5, y: 0.86, p: false },
+          { x: -1.5, y: 0.86, p: true },
+          { x: 1.5, y: -0.86, p: true },
+          { x: -1.5, y: -0.86, p: false },
+          { x: 0, y: 1.72, p: false },
+          { x: 0, y: -1.72, p: true },
+        ]
+      : [
+          { x: 0, y: 0, p: true },
+          { x: 1, y: 0, p: false },
+          { x: -1, y: 0, p: false },
+          { x: 0.5, y: 0.86, p: true },
+          { x: -0.5, y: 0.86, p: false },
+          { x: 0.5, y: -0.86, p: false },
+          { x: -0.5, y: -0.86, p: true },
+        ];
+
+  const r = config.nucleusSize === 'lg' ? size * 0.165 : config.nucleusSize === 'sm' ? size * 0.25 : size * 0.2;
+  const dist = r * 1.92;
+
+  for (const n of layout) {
+    const nx = cx + n.x * dist;
+    const ny = cy + n.y * dist;
+    out.circles.push({ cx: nx, cy: ny, r });
+    if (n.p) {
+      if (config.nucleusShowPlus) {
+        const s = r * 0.42;
+        out.segments.push(
+          { x1: nx - s, y1: ny, x2: nx + s, y2: ny, widthFactor: 0.7 },
+          { x1: nx, y1: ny - s, x2: nx, y2: ny + s, widthFactor: 0.7 }
+        );
+      } else {
+        out.circles.push({ cx: nx, cy: ny, r: r * 0.45, filled: true });
+      }
+    }
+  }
+}
+
+// ============================================================
 // Main Entrypoint
 // ============================================================
 
@@ -3147,6 +3553,24 @@ export function getPhysicsRenderPrimitives(
       break;
     case 'radiation':
       buildRadiation(out, config, points);
+      break;
+    case 'circular_motion':
+      buildCircularMotion(out, config, points);
+      break;
+    case 'energy_bar':
+      buildEnergyBar(out, config, points);
+      break;
+    case 'electric_dipole':
+      buildElectricDipole(out, config, points);
+      break;
+    case 'straight_wire_b':
+      buildStraightWireB(out, config, points);
+      break;
+    case 'phase_change':
+      buildPhaseChange(out, config, points);
+      break;
+    case 'nucleus':
+      buildNucleus(out, config, points);
       break;
   }
   return out;
@@ -3273,6 +3697,8 @@ function toPdfSafeAscii(text: string): string {
     .replace(/π/g, 'pi')
     .replace(/Δ/g, 'd')
     .replace(/Đ/g, 'D')
+    .replace(/đ/g, 'd')
+    .replace(/ô/g, 'o')
     .replace(/₀/g, '0')
     .replace(/₁/g, '1')
     .replace(/₂/g, '2')

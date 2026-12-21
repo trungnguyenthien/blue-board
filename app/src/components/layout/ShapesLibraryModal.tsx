@@ -518,6 +518,48 @@ const PHYSICS_INFO: Record<
     usage: 'So sánh bản chất và độ lệch của các tia phóng xạ trong điện trường/từ trường (Lớp 12).',
     howTo: 'Kéo khung chữ nhật. Bật/tắt khung vùng trường nét đứt và nhãn α, β⁻, γ.',
   },
+  circular_motion: {
+    name: 'Chuyển động tròn đều',
+    mode: 'Kéo khung',
+    short: 'Quỹ đạo tròn nét đứt, tâm O, bán kính R, vật kèm cặp vectơ vuông góc v & aₕₜ/Fₕₜ.',
+    usage: 'Giảng chuyên đề Chuyển động tròn đều (Lớp 10): vận tốc tiếp tuyến, gia tốc hướng tâm và lực hướng tâm.',
+    howTo: 'Kéo khung chữ nhật. Tuỳ chỉnh góc vị trí vật, chiều quay và nhãn aₕₜ / Fₕₜ.',
+  },
+  energy_bar: {
+    name: 'Biểu đồ thanh năng lượng',
+    mode: 'Kéo khung',
+    short: '3 cột Wđ, Wt và cơ năng W (nét gióng đỉnh thể hiện bảo toàn cơ năng).',
+    usage: 'Minh hoạ chuyển hoá động năng ↔ thế năng trong bài Công – Năng lượng (Lớp 10–11, CTGDPT 2018).',
+    howTo: 'Kéo khung chữ nhật. Chỉnh % động năng Wđ (thế năng Wt tự cân bằng để Wđ + Wt = W).',
+  },
+  electric_dipole: {
+    name: 'Lưỡng cực điện / 2 điện tích',
+    mode: 'Kéo khung',
+    short: 'Hệ 2 điện tích (+/− hoặc +/+) kèm đường sức cong chuẩn SGK và đường đẳng thế.',
+    usage: 'Minh hoạ phổ đường sức điện trường của lưỡng cực điện và hai điện tích cùng dấu (Lớp 11).',
+    howTo: 'Kéo khung chữ nhật. Chọn trái dấu hoặc cùng dấu, bật/tắt đường đẳng thế nét đứt.',
+  },
+  straight_wire_b: {
+    name: 'Dây dẫn thẳng & Đường sức từ B',
+    mode: 'Kéo khung',
+    short: 'Dòng điện thẳng I kèm 1–3 vòng elip đường sức từ đồng tâm (đúng quy tắc nắm tay phải).',
+    usage: 'Dạy quy tắc nắm tay phải xác định chiều cảm ứng từ B xung quanh dòng điện thẳng (Lớp 12).',
+    howTo: 'Kéo khung chữ nhật. Đổi chiều dòng I (lên / xuống) — chiều mũi tên B tự đảo tương ứng.',
+  },
+  phase_change: {
+    name: 'Đồ thị chuyển thể (Rắn – Lỏng – Khí)',
+    mode: 'Kéo khung',
+    short: 'Đường bậc thang nhiệt độ – thời gian gồm đoạn nóng chảy (0°) và sôi (100°).',
+    usage: 'Dạy bài Nhiệt nóng chảy riêng, Nhiệt hoá hơi riêng và sự chuyển thể (Vật lý nhiệt 12 CT mới).',
+    howTo: 'Kéo khung chữ nhật. Bật/tắt đường gióng nét đứt và các nhãn mốc nhiệt độ.',
+  },
+  nucleus: {
+    name: 'Mô hình cụm Hạt nhân',
+    mode: 'Kéo khung',
+    short: 'Cụm proton (+) và neutron xếp chặt dạng cầu (4 / 7 / 13 hạt).',
+    usage: 'Minh hoạ cấu tạo hạt nhân (A, Z), đồng vị và sơ đồ phản ứng hạt nhân (Lớp 12).',
+    howTo: 'Kéo khung vuông. Chọn kích thước hạt nhân (Nhỏ / Vừa / Lớn) và bật/tắt dấu (+).',
+  },
 };
 
 const ANGLE_LABEL_PRESETS = ['', 'α', 'β', 'θ', 'φ', 'i', 'r', '90°'];
@@ -576,7 +618,7 @@ export const ShapesLibraryModal: React.FC = () => {
         setCategory('wave');
       } else if (k === 'curve_preset') {
         setCategory('axis');
-      } else if (k === 'piston' || k === 'radiation') {
+      } else if (k === 'piston' || k === 'radiation' || k === 'phase_change' || k === 'nucleus') {
         setCategory('thermo_nuc');
       } else if (
         k === 'circuit' ||
@@ -584,7 +626,9 @@ export const ShapesLibraryModal: React.FC = () => {
         k === 'charge' ||
         k === 'parallel_plates' ||
         k === 'magnet' ||
-        k === 'coil_3d'
+        k === 'coil_3d' ||
+        k === 'electric_dipole' ||
+        k === 'straight_wire_b'
       ) {
         setCategory('elec');
       } else if (k === 'lens' || k === 'mirror' || k === 'prism' || k === 'young_slits') {
@@ -954,7 +998,7 @@ export const ShapesLibraryModal: React.FC = () => {
 
             {category === 'mech' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                {(['dimension', 'angle', 'spring', 'support', 'pulley', 'inclined_plane', 'mass_block', 'parabola', 'lever', 'vessel'] as PhysicsShapeKind[]).map((kind) => {
+                {(['dimension', 'angle', 'spring', 'support', 'pulley', 'inclined_plane', 'mass_block', 'parabola', 'lever', 'vessel', 'circular_motion', 'energy_bar'] as PhysicsShapeKind[]).map((kind) => {
                   const item: SelectedItem = { group: 'physics', id: kind };
                   const active = isSelected(item);
                   const info = PHYSICS_INFO[kind];
@@ -1058,7 +1102,7 @@ export const ShapesLibraryModal: React.FC = () => {
                     Điện trường &amp; Từ trường (Lớp 11 – 12)
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    {(['charge', 'parallel_plates', 'magnet', 'coil_3d'] as PhysicsShapeKind[]).map((kind) => {
+                    {(['charge', 'parallel_plates', 'electric_dipole', 'magnet', 'coil_3d', 'straight_wire_b'] as PhysicsShapeKind[]).map((kind) => {
                       const item: SelectedItem = { group: 'physics', id: kind };
                       const active = isSelected(item);
                       const info = PHYSICS_INFO[kind];
@@ -1118,7 +1162,7 @@ export const ShapesLibraryModal: React.FC = () => {
 
             {category === 'thermo_nuc' && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                {(['piston', 'radiation'] as PhysicsShapeKind[]).map((kind) => {
+                {(['piston', 'phase_change', 'radiation', 'nucleus'] as PhysicsShapeKind[]).map((kind) => {
                   const item: SelectedItem = { group: 'physics', id: kind };
                   const active = isSelected(item);
                   const info = PHYSICS_INFO[kind];
@@ -2006,6 +2050,95 @@ export const ShapesLibraryModal: React.FC = () => {
                         <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.radFieldBox} onChange={(e) => setActivePhysicsConfig({ radFieldBox: e.target.checked })} className="accent-blue-500" /><span>Vùng trường</span></label>
                         <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.radLabels} onChange={(e) => setActivePhysicsConfig({ radLabels: e.target.checked })} className="accent-blue-500" /><span>Nhãn α, β⁻, γ</span></label>
                       </div>
+                    )}
+
+                    {selected.id === 'circular_motion' && (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-400">Góc vật (°)</span>
+                          <input type="number" min={-180} max={180} value={activePhysicsConfig.circAngle} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ circAngle: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none" />
+                        </div>
+                        <div className="grid grid-cols-2 gap-1">
+                          <button onClick={() => setActivePhysicsConfig({ circClockwise: false })} className={`py-0.5 rounded cursor-pointer ${!activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ngược KĐH</button>
+                          <button onClick={() => setActivePhysicsConfig({ circClockwise: true })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Cùng KĐH</button>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.circShowRadius} onChange={(e) => setActivePhysicsConfig({ circShowRadius: e.target.checked })} className="accent-blue-500" /><span>Bán kính R</span></label>
+                          <button onClick={() => setActivePhysicsConfig({ circCenterLabel: activePhysicsConfig.circCenterLabel === 'aht' ? 'Fht' : 'aht' })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">
+                            Nhãn: {activePhysicsConfig.circCenterLabel === 'aht' ? 'aht' : 'Fht'}
+                          </button>
+                        </div>
+                      </>
+                    )}
+
+                    {selected.id === 'energy_bar' && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-slate-400">Động năng Wđ (%)</span>
+                          <span className="font-semibold text-blue-300">{activePhysicsConfig.energyKeRatio}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={activePhysicsConfig.energyKeRatio}
+                          onChange={(e) => setActivePhysicsConfig({ energyKeRatio: Number(e.target.value) })}
+                          className="w-full accent-blue-500 cursor-pointer"
+                        />
+                        <div className="text-[10px] text-slate-400 flex justify-between">
+                          <span>Wt = {100 - activePhysicsConfig.energyKeRatio}%</span>
+                          <span>W = 100%</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {selected.id === 'electric_dipole' && (
+                      <>
+                        <div className="grid grid-cols-2 gap-1">
+                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'opposite' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'opposite' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Trái dấu (+ / −)</button>
+                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'same' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'same' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Cùng dấu (+ / +)</button>
+                        </div>
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span>Đường đẳng thế (nét đứt)</span>
+                          <input type="checkbox" checked={activePhysicsConfig.dipoleEquipotential} onChange={(e) => setActivePhysicsConfig({ dipoleEquipotential: e.target.checked })} className="accent-blue-500" />
+                        </label>
+                      </>
+                    )}
+
+                    {selected.id === 'straight_wire_b' && (
+                      <div className="flex items-center justify-between gap-2">
+                        <button onClick={() => setActivePhysicsConfig({ wireDirUp: !activePhysicsConfig.wireDirUp })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                          Chiều I: {activePhysicsConfig.wireDirUp ? '↑ Lên' : '↓ Xuống'}
+                        </button>
+                        <label className="flex items-center gap-1">
+                          <span className="text-slate-400">Số vòng</span>
+                          <input type="number" min={1} max={3} value={activePhysicsConfig.wireRings} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ wireRings: Math.max(1, Math.min(3, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                        </label>
+                      </div>
+                    )}
+
+                    {selected.id === 'phase_change' && (
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.phaseShowGuides} onChange={(e) => setActivePhysicsConfig({ phaseShowGuides: e.target.checked })} className="accent-blue-500" /><span>Đường gióng</span></label>
+                        <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.phaseShowLabels} onChange={(e) => setActivePhysicsConfig({ phaseShowLabels: e.target.checked })} className="accent-blue-500" /><span>Nhãn mốc</span></label>
+                      </div>
+                    )}
+
+                    {selected.id === 'nucleus' && (
+                      <>
+                        <div className="grid grid-cols-3 gap-1">
+                          {([{ id: 'sm', label: '4 hạt' }, { id: 'md', label: '7 hạt' }, { id: 'lg', label: '13 hạt' }] as const).map((sz) => (
+                            <button key={sz.id} onClick={() => setActivePhysicsConfig({ nucleusSize: sz.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.nucleusSize === sz.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                              {sz.label}
+                            </button>
+                          ))}
+                        </div>
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span>Hiện dấu (+) trên proton</span>
+                          <input type="checkbox" checked={activePhysicsConfig.nucleusShowPlus} onChange={(e) => setActivePhysicsConfig({ nucleusShowPlus: e.target.checked })} className="accent-blue-500" />
+                        </label>
+                      </>
                     )}
                   </div>
                 )}

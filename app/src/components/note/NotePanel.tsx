@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import html2canvas from 'html2canvas';
+import { renderLatexToCanvas } from '../../utils/mathRender';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, Sigma, ZoomIn, ZoomOut, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
 import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
@@ -994,44 +994,13 @@ export const NotePanel: React.FC = () => {
 
     const drawMathItems = async () => {
       for (const m of mathItems) {
-        let html = '';
-        try {
-          html = katex.renderToString(m.latex, { throwOnError: false, displayMode: true });
-        } catch {
-          html = m.latex;
-        }
-        const temp = document.createElement('div');
-        temp.style.position = 'fixed';
-        temp.style.left = '-9999px';
-        temp.style.top = '0';
-        temp.style.fontSize = `${m.fontSize}px`;
-        temp.style.color = m.color || (bg === 'black' ? '#ffffff' : '#0f172a');
-        temp.style.padding = '6px 12px';
-        temp.style.display = 'inline-block';
-        temp.innerHTML = html;
-        document.body.appendChild(temp);
-        try {
-          const mathCanvas = await html2canvas(temp, {
-            backgroundColor: null,
-            scale: 2,
-            onclone: (clonedDoc) => {
-              clonedDoc.querySelectorAll('.katex .frac-line').forEach((el) => {
-                (el as HTMLElement).style.transform = 'translateY(0.45em)';
-              });
-            },
-          });
-          ctx.drawImage(
-            mathCanvas,
-            m.x,
-            m.y,
-            mathCanvas.width / 2,
-            mathCanvas.height / 2
-          );
-        } catch {
-          // ignore
-        } finally {
-          document.body.removeChild(temp);
-        }
+        const rendered = await renderLatexToCanvas(
+          m.latex,
+          m.fontSize,
+          m.color || (bg === 'black' ? '#ffffff' : '#0f172a')
+        );
+        if (!rendered) continue;
+        ctx.drawImage(rendered.canvas, m.x, m.y, rendered.width, rendered.height);
       }
     };
 

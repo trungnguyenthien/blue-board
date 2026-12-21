@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import katex from 'katex';
-import html2canvas from 'html2canvas';
+import { renderLatexToCanvas } from '../../utils/mathRender';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -1046,38 +1046,19 @@ export const PdfPanel: React.FC = () => {
       const { width, height } = page.getSize();
 
       for (const m of items) {
-        let html = '';
+        const rendered = await renderLatexToCanvas(
+          m.latex,
+          m.fontSize,
+          m.color || '#0f172a'
+        );
+        if (!rendered) continue;
         try {
-          html = katex.renderToString(m.latex, { throwOnError: false, displayMode: true });
-        } catch {
-          html = m.latex;
-        }
-        const temp = document.createElement('div');
-        temp.style.position = 'fixed';
-        temp.style.left = '-9999px';
-        temp.style.top = '0';
-        temp.style.fontSize = `${m.fontSize}px`;
-        temp.style.color = m.color || '#0f172a';
-        temp.style.padding = '6px 12px';
-        temp.style.display = 'inline-block';
-        temp.innerHTML = html;
-        document.body.appendChild(temp);
-        try {
-          const mathCanvas = await html2canvas(temp, {
-            backgroundColor: null,
-            scale: 2,
-            onclone: (clonedDoc) => {
-              clonedDoc.querySelectorAll('.katex .frac-line').forEach((el) => {
-                (el as HTMLElement).style.transform = 'translateY(0.45em)';
-              });
-            },
-          });
-          const pngUrl = mathCanvas.toDataURL('image/png');
+          const pngUrl = rendered.canvas.toDataURL('image/png');
           const pngBytes = await fetch(pngUrl).then((r) => r.arrayBuffer());
           const pngImage = await outDoc.embedPng(pngBytes);
           const scaleFactor = width / Math.max(1, pageSize.width || width);
-          const drawW = (mathCanvas.width / 2) * scaleFactor;
-          const drawH = (mathCanvas.height / 2) * scaleFactor;
+          const drawW = rendered.width * scaleFactor;
+          const drawH = rendered.height * scaleFactor;
           page.drawImage(pngImage, {
             x: m.x * width,
             y: height - m.y * height - drawH,
@@ -1086,8 +1067,6 @@ export const PdfPanel: React.FC = () => {
           });
         } catch {
           // ignore
-        } finally {
-          document.body.removeChild(temp);
         }
       }
     }

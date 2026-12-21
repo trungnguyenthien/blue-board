@@ -316,7 +316,66 @@ export type PhysicsShapeKind =
   | 'electric_dipole'
   | 'straight_wire_b'
   | 'phase_change'
-  | 'nucleus';
+  | 'nucleus'
+  // Hình người dạng stick & Phương tiện cơ giới
+  | 'stick_figure'
+  | 'vehicle';
+
+export type StickPose =
+  | 'standing'
+  | 'walking'
+  | 'running'
+  | 'pushing'
+  | 'pulling'
+  | 'throwing'
+  | 'jumping'
+  | 'cycling'
+  | 'archery'
+  | 'shooting'
+  | 'lifting_low'
+  | 'lifting_overhead'
+  | 'long_jump'
+  | 'diving';
+
+export const STICK_POSES: { id: StickPose; label: string }[] = [
+  { id: 'standing', label: 'Đứng yên' },
+  { id: 'walking', label: 'Đi bộ' },
+  { id: 'running', label: 'Chạy nhanh' },
+  { id: 'pushing', label: 'Đẩy vật' },
+  { id: 'pulling', label: 'Kéo vật' },
+  { id: 'throwing', label: 'Ném vật' },
+  { id: 'jumping', label: 'Nhảy lên' },
+  { id: 'long_jump', label: 'Nhảy xa' },
+  { id: 'diving', label: 'Nhảy cầu' },
+  { id: 'lifting_low', label: 'Cúi nâng vật' },
+  { id: 'lifting_overhead', label: 'Nâng qua đầu' },
+  { id: 'cycling', label: 'Đạp xe' },
+  { id: 'archery', label: 'Bắn cung' },
+  { id: 'shooting', label: 'Bắn súng' },
+];
+
+export type VehicleType =
+  | 'sedan'
+  | 'truck'
+  | 'bus'
+  | 'motorbike'
+  | 'train'
+  | 'crane'
+  | 'airplane'
+  | 'sailboat'
+  | 'ship';
+
+export const VEHICLE_TYPES: { id: VehicleType; label: string }[] = [
+  { id: 'sedan', label: 'Ô tô con' },
+  { id: 'truck', label: 'Xe tải' },
+  { id: 'bus', label: 'Xe buýt' },
+  { id: 'motorbike', label: 'Xe máy' },
+  { id: 'train', label: 'Tàu hỏa' },
+  { id: 'crane', label: 'Xe cần cẩu' },
+  { id: 'airplane', label: 'Máy bay' },
+  { id: 'sailboat', label: 'Thuyền buồm' },
+  { id: 'ship', label: 'Tàu thủy' },
+];
 
 export type CircuitComponentType =
   | 'resistor'
@@ -539,6 +598,15 @@ export interface PhysicsShapeConfig {
   // Nucleus cluster (Mô hình hạt nhân)
   nucleusSize: 'sm' | 'md' | 'lg';
   nucleusShowPlus: boolean;
+
+  // Stick figure (Hình người vận động)
+  stickPose: StickPose;
+  stickFlip: boolean;
+
+  // Vehicle (Ô tô & Phương tiện cơ giới)
+  vehicleType: VehicleType;
+  vehicleFlip: boolean;
+  vehicleMotionLines: boolean;
 }
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
@@ -700,6 +768,13 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
 
   nucleusSize: 'md',
   nucleusShowPlus: true,
+
+  stickPose: 'running',
+  stickFlip: false,
+
+  vehicleType: 'sedan',
+  vehicleFlip: false,
+  vehicleMotionLines: false,
 };
 
 export function getPhysicsInteractionMode(
@@ -3451,6 +3526,562 @@ function buildNucleus(out: RenderPrimitives, config: PhysicsShapeConfig, points:
 }
 
 // ============================================================
+// Hình người dạng Stick (8 tư thế) & Xe cơ giới (7 loại)
+// ============================================================
+
+function buildStickFigure(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 14 || b.height < 18) return;
+
+  const isWide =
+    config.stickPose === 'cycling' ||
+    config.stickPose === 'archery' ||
+    config.stickPose === 'shooting' ||
+    config.stickPose === 'long_jump' ||
+    config.stickPose === 'diving';
+  const sizeW = isWide ? Math.min(b.width, b.height * 1.15) : Math.min(b.width, b.height * 0.78);
+  const sizeH = isWide ? sizeW / 1.15 : Math.min(b.height, sizeW / 0.78);
+  const ox = b.cx - sizeW / 2;
+  const oy = b.cy - sizeH / 2;
+  const flip = config.stickFlip;
+
+  const mapP = (u: number, v: number): PhysPoint => ({
+    x: ox + (flip ? 1 - u : u) * sizeW,
+    y: oy + v * sizeH,
+  });
+  const seg = (u1: number, v1: number, u2: number, v2: number, wf = 1.05) => {
+    const a = mapP(u1, v1);
+    const c = mapP(u2, v2);
+    out.segments.push({ x1: a.x, y1: a.y, x2: c.x, y2: c.y, widthFactor: wf });
+  };
+  const circ = (u: number, v: number, rFrac: number, filled = false) => {
+    const c = mapP(u, v);
+    out.circles.push({ cx: c.x, cy: c.y, r: Math.max(2.5, rFrac * Math.min(sizeW, sizeH)), filled });
+  };
+
+  switch (config.stickPose) {
+    case 'standing':
+      circ(0.5, 0.14, 0.12);
+      seg(0.5, 0.24, 0.5, 0.58);
+      seg(0.5, 0.31, 0.28, 0.45);
+      seg(0.28, 0.45, 0.26, 0.58);
+      seg(0.5, 0.31, 0.72, 0.45);
+      seg(0.72, 0.45, 0.74, 0.58);
+      seg(0.5, 0.58, 0.36, 0.94);
+      seg(0.5, 0.58, 0.64, 0.94);
+      break;
+    case 'walking':
+      circ(0.52, 0.14, 0.12);
+      seg(0.51, 0.24, 0.47, 0.58);
+      // Arms
+      seg(0.5, 0.31, 0.7, 0.44);
+      seg(0.7, 0.44, 0.78, 0.39);
+      seg(0.5, 0.31, 0.31, 0.45);
+      seg(0.31, 0.45, 0.24, 0.55);
+      // Legs
+      seg(0.47, 0.58, 0.66, 0.74);
+      seg(0.66, 0.74, 0.72, 0.94);
+      seg(0.47, 0.58, 0.32, 0.76);
+      seg(0.32, 0.76, 0.22, 0.94);
+      break;
+    case 'running':
+      circ(0.62, 0.15, 0.12);
+      seg(0.58, 0.25, 0.4, 0.54);
+      // Arms swinging vigorously
+      seg(0.53, 0.32, 0.78, 0.38);
+      seg(0.78, 0.38, 0.88, 0.27);
+      seg(0.53, 0.32, 0.28, 0.34);
+      seg(0.28, 0.34, 0.18, 0.48);
+      // Front leg bent forward, back leg extended
+      seg(0.4, 0.54, 0.68, 0.63);
+      seg(0.68, 0.63, 0.58, 0.88);
+      seg(0.4, 0.54, 0.2, 0.74);
+      seg(0.2, 0.74, 0.08, 0.85);
+      break;
+    case 'pushing':
+      circ(0.58, 0.19, 0.12);
+      seg(0.53, 0.28, 0.34, 0.57);
+      // Arms pushed forward
+      seg(0.48, 0.35, 0.72, 0.37);
+      seg(0.72, 0.37, 0.88, 0.35);
+      seg(0.48, 0.35, 0.68, 0.45);
+      seg(0.68, 0.45, 0.88, 0.44);
+      // Braced legs
+      seg(0.34, 0.57, 0.55, 0.74);
+      seg(0.55, 0.74, 0.52, 0.94);
+      seg(0.34, 0.57, 0.14, 0.94);
+      break;
+    case 'pulling':
+      circ(0.34, 0.19, 0.12);
+      seg(0.38, 0.28, 0.56, 0.57);
+      // Arms reaching forward to rope
+      seg(0.43, 0.35, 0.66, 0.39);
+      seg(0.66, 0.39, 0.86, 0.37);
+      // Short rope preview stub
+      seg(0.86, 0.37, 0.97, 0.37, 0.65);
+      // Legs braced backward
+      seg(0.56, 0.57, 0.74, 0.74);
+      seg(0.74, 0.74, 0.84, 0.94);
+      seg(0.56, 0.57, 0.36, 0.76);
+      seg(0.36, 0.76, 0.3, 0.94);
+      break;
+    case 'throwing':
+      circ(0.48, 0.16, 0.12);
+      seg(0.46, 0.26, 0.44, 0.58);
+      // Back arm raised throwing, front arm aiming
+      seg(0.46, 0.33, 0.25, 0.26);
+      seg(0.25, 0.26, 0.16, 0.16);
+      seg(0.46, 0.33, 0.68, 0.27);
+      seg(0.68, 0.27, 0.84, 0.2);
+      // Ball near raised hand
+      circ(0.14, 0.12, 0.055, true);
+      // Legs wide stance
+      seg(0.44, 0.58, 0.68, 0.76);
+      seg(0.68, 0.76, 0.72, 0.94);
+      seg(0.44, 0.58, 0.26, 0.94);
+      break;
+    case 'jumping':
+      circ(0.5, 0.12, 0.115);
+      seg(0.5, 0.22, 0.5, 0.52);
+      // Arms raised high
+      seg(0.5, 0.29, 0.24, 0.16);
+      seg(0.5, 0.29, 0.76, 0.16);
+      // Bent knees tucked in air
+      seg(0.5, 0.52, 0.3, 0.64);
+      seg(0.3, 0.64, 0.22, 0.82);
+      seg(0.5, 0.52, 0.72, 0.63);
+      seg(0.72, 0.63, 0.66, 0.82);
+      break;
+    case 'cycling':
+      // Bicycle wheels
+      circ(0.22, 0.76, 0.16);
+      circ(0.22, 0.76, 0.025, true);
+      circ(0.78, 0.76, 0.16);
+      circ(0.78, 0.76, 0.025, true);
+      // Bicycle frame & handlebar
+      seg(0.22, 0.76, 0.46, 0.76, 0.8);
+      seg(0.22, 0.76, 0.39, 0.54, 0.8);
+      seg(0.46, 0.76, 0.39, 0.54, 0.8);
+      seg(0.39, 0.54, 0.68, 0.54, 0.8);
+      seg(0.46, 0.76, 0.68, 0.54, 0.8);
+      seg(0.78, 0.76, 0.66, 0.42, 0.8);
+      seg(0.62, 0.42, 0.73, 0.42, 0.8);
+      // Rider stick figure
+      circ(0.58, 0.14, 0.09);
+      seg(0.54, 0.22, 0.36, 0.48);
+      seg(0.5, 0.29, 0.68, 0.42);
+      seg(0.36, 0.48, 0.54, 0.62);
+      seg(0.54, 0.62, 0.46, 0.76);
+      break;
+    case 'archery':
+      // Archer body
+      circ(0.32, 0.16, 0.1);
+      seg(0.32, 0.25, 0.32, 0.58);
+      // Wide braced legs
+      seg(0.32, 0.58, 0.19, 0.94);
+      seg(0.32, 0.58, 0.45, 0.94);
+      // Front arm holding bow straight forward
+      seg(0.32, 0.34, 0.64, 0.34);
+      // Back arm pulling bowstring back
+      seg(0.32, 0.34, 0.16, 0.3);
+      seg(0.16, 0.3, 0.28, 0.34);
+      // Curved bow (quadratic curve)
+      {
+        const bowTop = mapP(0.62, 0.12);
+        const bowMid = mapP(0.76, 0.34);
+        const bowBot = mapP(0.62, 0.56);
+        out.polygons.push({ points: quadBezierPts(bowTop, bowMid, bowBot, 16), closed: false, widthFactor: 1.0 });
+        // Pulled bowstring (top -> hand -> bottom)
+        const hand = mapP(0.28, 0.34);
+        out.segments.push(
+          { x1: bowTop.x, y1: bowTop.y, x2: hand.x, y2: hand.y, widthFactor: 0.5 },
+          { x1: hand.x, y1: hand.y, x2: bowBot.x, y2: bowBot.y, widthFactor: 0.5 }
+        );
+      }
+      // Arrow + arrowhead
+      seg(0.26, 0.34, 0.92, 0.34, 0.75);
+      {
+        const tip = mapP(0.92, 0.34);
+        pushArrowLines(out, tip, flip ? Math.PI : 0, Math.max(5, sizeW * 0.08), Math.max(2.5, sizeW * 0.04), 0.75);
+      }
+      break;
+    case 'shooting':
+      // Shooter body leaning slightly forward
+      circ(0.3, 0.17, 0.1);
+      seg(0.3, 0.26, 0.28, 0.58);
+      // Braced legs
+      seg(0.28, 0.58, 0.15, 0.94);
+      seg(0.28, 0.58, 0.43, 0.94);
+      // Back arm & front arm holding rifle
+      seg(0.3, 0.35, 0.44, 0.4);
+      seg(0.44, 0.4, 0.42, 0.33);
+      seg(0.3, 0.35, 0.58, 0.35);
+      // Rifle stock + receiver + long barrel
+      seg(0.32, 0.38, 0.44, 0.32, 1.4);
+      seg(0.44, 0.32, 0.94, 0.32, 1.15);
+      // Small trigger/grip detail
+      seg(0.44, 0.32, 0.42, 0.41, 0.85);
+      break;
+    case 'lifting_low':
+      // Squatting body leaning slightly forward
+      circ(0.48, 0.28, 0.11);
+      seg(0.45, 0.38, 0.32, 0.64);
+      // Bent legs (deep squat)
+      seg(0.32, 0.64, 0.52, 0.72);
+      seg(0.52, 0.72, 0.46, 0.94);
+      seg(0.32, 0.64, 0.22, 0.78);
+      seg(0.22, 0.78, 0.2, 0.94);
+      // Arms reaching down holding box
+      seg(0.42, 0.44, 0.56, 0.58);
+      seg(0.56, 0.58, 0.66, 0.62);
+      // Box being lifted
+      out.polygons.push({
+        points: [mapP(0.62, 0.52), mapP(0.88, 0.52), mapP(0.88, 0.78), mapP(0.62, 0.78)],
+        closed: true,
+        widthFactor: 0.9,
+      });
+      break;
+    case 'lifting_overhead':
+      // Standing straight
+      circ(0.5, 0.32, 0.105);
+      seg(0.5, 0.42, 0.5, 0.68);
+      // Wide stable legs
+      seg(0.5, 0.68, 0.34, 0.94);
+      seg(0.5, 0.68, 0.66, 0.94);
+      // Arms raised high supporting overhead weight
+      seg(0.5, 0.46, 0.32, 0.34);
+      seg(0.32, 0.34, 0.34, 0.2);
+      seg(0.5, 0.46, 0.68, 0.34);
+      seg(0.68, 0.34, 0.66, 0.2);
+      // Box / weight overhead
+      out.polygons.push({
+        points: [mapP(0.26, 0.04), mapP(0.74, 0.04), mapP(0.74, 0.2), mapP(0.26, 0.2)],
+        closed: true,
+        widthFactor: 0.9,
+      });
+      break;
+    case 'long_jump':
+      // Flying diagonally forward-upward
+      circ(0.56, 0.2, 0.1);
+      seg(0.5, 0.28, 0.34, 0.52);
+      // Both arms reaching forward
+      seg(0.46, 0.34, 0.72, 0.28);
+      seg(0.72, 0.28, 0.86, 0.24);
+      seg(0.46, 0.34, 0.68, 0.39);
+      seg(0.68, 0.39, 0.84, 0.36);
+      // Legs tucked forward preparing to land
+      seg(0.34, 0.52, 0.56, 0.58);
+      seg(0.56, 0.58, 0.78, 0.7);
+      seg(0.34, 0.52, 0.48, 0.64);
+      seg(0.48, 0.64, 0.64, 0.82);
+      break;
+    case 'diving':
+      // Diving diagonally downward head-first
+      circ(0.64, 0.48, 0.095);
+      seg(0.56, 0.44, 0.26, 0.26);
+      // Arms stretched forward toward water
+      seg(0.54, 0.42, 0.76, 0.62);
+      seg(0.76, 0.62, 0.88, 0.76);
+      seg(0.54, 0.42, 0.68, 0.64);
+      seg(0.68, 0.64, 0.8, 0.79);
+      // Legs trailing gracefully straight back
+      seg(0.26, 0.26, 0.08, 0.14);
+      seg(0.26, 0.26, 0.14, 0.1);
+      break;
+  }
+}
+
+function buildVehicle(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 12) return;
+
+  const flip = config.vehicleFlip;
+  const ox = b.minX;
+  const oy = b.minY;
+  const w = b.width;
+  const h = b.height;
+
+  const mapP = (u: number, v: number): PhysPoint => ({
+    x: ox + (flip ? 1 - u : u) * w,
+    y: oy + v * h,
+  });
+  const poly = (pts: [number, number][], closed = true, wf = 1) => {
+    out.polygons.push({ points: pts.map(([u, v]) => mapP(u, v)), closed, widthFactor: wf });
+  };
+  const seg = (u1: number, v1: number, u2: number, v2: number, wf = 0.85) => {
+    const a = mapP(u1, v1);
+    const c = mapP(u2, v2);
+    out.segments.push({ x1: a.x, y1: a.y, x2: c.x, y2: c.y, widthFactor: wf });
+  };
+  const wheel = (u: number, v: number, rFrac: number) => {
+    const c = mapP(u, v);
+    const r = Math.max(3, rFrac * Math.min(w, h));
+    out.circles.push({ cx: c.x, cy: c.y, r });
+    out.circles.push({ cx: c.x, cy: c.y, r: Math.max(1.2, r * 0.28), filled: true });
+  };
+
+  if (config.vehicleMotionLines) {
+    seg(-0.14, 0.34, -0.02, 0.34, 0.55);
+    seg(-0.18, 0.52, -0.03, 0.52, 0.55);
+    seg(-0.12, 0.7, -0.02, 0.7, 0.55);
+  }
+
+  switch (config.vehicleType) {
+    case 'sedan':
+      poly([
+        [0.06, 0.74],
+        [0.06, 0.5],
+        [0.24, 0.48],
+        [0.36, 0.22],
+        [0.68, 0.22],
+        [0.8, 0.48],
+        [0.95, 0.52],
+        [0.95, 0.74],
+      ]);
+      // Windows
+      poly([
+        [0.29, 0.46],
+        [0.38, 0.27],
+        [0.52, 0.27],
+        [0.52, 0.46],
+      ], true, 0.65);
+      poly([
+        [0.55, 0.46],
+        [0.55, 0.27],
+        [0.66, 0.27],
+        [0.75, 0.46],
+      ], true, 0.65);
+      wheel(0.26, 0.76, 0.16);
+      wheel(0.75, 0.76, 0.16);
+      break;
+    case 'truck':
+      // Cargo box
+      poly([
+        [0.05, 0.18],
+        [0.64, 0.18],
+        [0.64, 0.74],
+        [0.05, 0.74],
+      ]);
+      // Cab
+      poly([
+        [0.64, 0.34],
+        [0.84, 0.34],
+        [0.94, 0.54],
+        [0.94, 0.74],
+        [0.64, 0.74],
+      ]);
+      // Windshield
+      poly([
+        [0.68, 0.39],
+        [0.81, 0.39],
+        [0.88, 0.52],
+        [0.68, 0.52],
+      ], true, 0.65);
+      wheel(0.22, 0.77, 0.15);
+      wheel(0.5, 0.77, 0.15);
+      wheel(0.82, 0.77, 0.15);
+      break;
+    case 'bus':
+      poly([
+        [0.04, 0.22],
+        [0.92, 0.22],
+        [0.96, 0.48],
+        [0.96, 0.76],
+        [0.04, 0.76],
+      ]);
+      for (let i = 0; i < 4; i++) {
+        const x1 = 0.09 + i * 0.2;
+        poly([
+          [x1, 0.3],
+          [x1 + 0.16, 0.3],
+          [x1 + 0.16, 0.5],
+          [x1, 0.5],
+        ], true, 0.62);
+      }
+      seg(0.04, 0.56, 0.96, 0.56, 0.55);
+      wheel(0.22, 0.78, 0.15);
+      wheel(0.78, 0.78, 0.15);
+      break;
+    case 'motorbike':
+      wheel(0.18, 0.74, 0.2);
+      wheel(0.82, 0.74, 0.2);
+      // Chassis & seat
+      poly([
+        [0.18, 0.74],
+        [0.34, 0.52],
+        [0.54, 0.52],
+        [0.68, 0.4],
+        [0.82, 0.74],
+      ], false, 1.0);
+      seg(0.28, 0.48, 0.52, 0.48, 1.2); // seat
+      seg(0.66, 0.4, 0.62, 0.24, 0.95); // handlebar stem
+      seg(0.56, 0.24, 0.68, 0.24, 1.0); // grip
+      break;
+    case 'train':
+      // Main locomotive body
+      poly([
+        [0.06, 0.32],
+        [0.74, 0.32],
+        [0.74, 0.76],
+        [0.06, 0.76],
+      ]);
+      // Cabin at back
+      poly([
+        [0.06, 0.16],
+        [0.34, 0.16],
+        [0.34, 0.32],
+        [0.06, 0.32],
+      ]);
+      // Window
+      poly([
+        [0.12, 0.2],
+        [0.28, 0.2],
+        [0.28, 0.31],
+        [0.12, 0.31],
+      ], true, 0.6);
+      // Smokestack
+      poly([
+        [0.58, 0.14],
+        [0.68, 0.14],
+        [0.66, 0.32],
+        [0.6, 0.32],
+      ]);
+      // Front cowcatcher
+      poly([
+        [0.74, 0.54],
+        [0.88, 0.76],
+        [0.74, 0.76],
+      ]);
+      // Rail track line
+      seg(0.02, 0.89, 0.96, 0.89, 0.6);
+      wheel(0.2, 0.78, 0.14);
+      wheel(0.44, 0.78, 0.14);
+      wheel(0.64, 0.78, 0.14);
+      break;
+    case 'crane':
+      // Truck base
+      poly([
+        [0.05, 0.62],
+        [0.66, 0.62],
+        [0.66, 0.8],
+        [0.05, 0.8],
+      ]);
+      // Operator cab
+      poly([
+        [0.44, 0.42],
+        [0.62, 0.42],
+        [0.66, 0.62],
+        [0.44, 0.62],
+      ]);
+      // Crane boom extending up-right
+      seg(0.2, 0.62, 0.86, 0.14, 1.3);
+      seg(0.28, 0.62, 0.86, 0.14, 0.8);
+      // Cable & hook
+      seg(0.86, 0.14, 0.86, 0.54, 0.6);
+      poly([
+        [0.82, 0.54],
+        [0.9, 0.54],
+        [0.9, 0.64],
+        [0.82, 0.64],
+      ], true, 0.75);
+      wheel(0.18, 0.82, 0.12);
+      wheel(0.36, 0.82, 0.12);
+      wheel(0.56, 0.82, 0.12);
+      break;
+    case 'airplane':
+      // Fuselage
+      poly([
+        [0.08, 0.56],
+        [0.8, 0.42],
+        [0.94, 0.48],
+        [0.82, 0.58],
+        [0.14, 0.62],
+      ]);
+      // Tail fin
+      poly([
+        [0.08, 0.56],
+        [0.14, 0.24],
+        [0.24, 0.24],
+        [0.28, 0.52],
+      ]);
+      // Main wing
+      poly([
+        [0.42, 0.52],
+        [0.6, 0.52],
+        [0.38, 0.82],
+        [0.28, 0.82],
+      ]);
+      // Top wing hint
+      seg(0.46, 0.48, 0.34, 0.28, 0.7);
+      seg(0.56, 0.46, 0.44, 0.28, 0.7);
+      seg(0.34, 0.28, 0.44, 0.28, 0.7);
+      break;
+    case 'sailboat':
+      // Hull
+      poly([
+        [0.08, 0.64],
+        [0.9, 0.64],
+        [0.78, 0.84],
+        [0.2, 0.84],
+      ]);
+      // Mast
+      seg(0.46, 0.64, 0.46, 0.14, 1.0);
+      // Main sail (left)
+      poly([
+        [0.44, 0.16],
+        [0.14, 0.58],
+        [0.44, 0.58],
+      ], true, 0.9);
+      // Jib sail (right)
+      poly([
+        [0.48, 0.24],
+        [0.78, 0.58],
+        [0.48, 0.58],
+      ], true, 0.9);
+      // Subtle waterline
+      seg(0.02, 0.89, 0.96, 0.89, 0.55);
+      break;
+    case 'ship':
+      // Hull
+      poly([
+        [0.05, 0.58],
+        [0.94, 0.58],
+        [0.84, 0.82],
+        [0.14, 0.82],
+      ]);
+      // Lower deck cabin
+      poly([
+        [0.18, 0.42],
+        [0.64, 0.42],
+        [0.68, 0.58],
+        [0.18, 0.58],
+      ]);
+      // Bridge cabin
+      poly([
+        [0.24, 0.28],
+        [0.52, 0.28],
+        [0.56, 0.42],
+        [0.24, 0.42],
+      ]);
+      // Smokestack
+      poly([
+        [0.3, 0.14],
+        [0.4, 0.14],
+        [0.4, 0.28],
+        [0.3, 0.28],
+      ]);
+      // Portholes on hull
+      for (const u of [0.28, 0.42, 0.56, 0.7]) {
+        const c = mapP(u, 0.69);
+        out.circles.push({ cx: c.x, cy: c.y, r: Math.max(1.8, Math.min(w, h) * 0.045) });
+      }
+      // Subtle waterline
+      seg(0.02, 0.87, 0.96, 0.87, 0.55);
+      break;
+  }
+}
+
+// ============================================================
 // Main Entrypoint
 // ============================================================
 
@@ -3571,6 +4202,12 @@ export function getPhysicsRenderPrimitives(
       break;
     case 'nucleus':
       buildNucleus(out, config, points);
+      break;
+    case 'stick_figure':
+      buildStickFigure(out, config, points);
+      break;
+    case 'vehicle':
+      buildVehicle(out, config, points);
       break;
   }
   return out;

@@ -109,11 +109,11 @@ export function App() {
       {/* Top App Bar */}
       <header className="h-11 px-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-6 h-6 rounded-lg bg-blue-500 flex items-center justify-center font-bold text-xs">
-            BB
+          <div className="w-6 h-6 rounded-lg bg-blue-500 flex items-center justify-center font-bold text-xs shrink-0">
+            VL
           </div>
-          <span className="font-semibold text-sm tracking-tight hidden md:inline">
-            Blue-Board
+          <span className="font-semibold text-sm tracking-tight hidden md:inline whitespace-nowrap">
+            [Lớp học Vật lý] Cô Thảo - Thầy Sang
           </span>
 
           {/* Session Switcher */}

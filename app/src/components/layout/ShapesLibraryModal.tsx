@@ -8,6 +8,7 @@ import {
   Zap,
   Sparkles,
   Flame,
+  Car,
   Check,
   Info,
   MousePointerClick,
@@ -18,10 +19,14 @@ import { generateWavePoints, type WaveType } from '../../utils/waveGenerator';
 import { getAxisGeometry, XYZ_STYLE_OPTIONS, type AxisConfig, type AxisMode } from '../../utils/axes';
 import {
   CIRCUIT_COMPONENTS,
+  STICK_POSES,
+  VEHICLE_TYPES,
   getPhysicsRenderPrimitives,
   type CircuitComponentType,
   type PhysicsShapeConfig,
   type PhysicsShapeKind,
+  type StickPose,
+  type VehicleType,
 } from '../../utils/physicsShapes';
 
 // ============================================================
@@ -264,7 +269,7 @@ const PhysicsPreview: React.FC<{
 // Catalog & Vietnamese Descriptions
 // ============================================================
 
-type CategoryId = '3d' | 'axis' | 'wave' | 'mech' | 'elec' | 'optics' | 'thermo_nuc';
+type CategoryId = '3d' | 'axis' | 'wave' | 'mech' | 'elec' | 'optics' | 'thermo_nuc' | 'people_vehicles';
 
 const CATEGORIES: { id: CategoryId; label: string; desc: string; icon: React.ReactNode }[] = [
   { id: '3d', label: 'Khối 3D', desc: '12 hình không gian nét đứt', icon: <Box className="w-4 h-4" /> },
@@ -274,13 +279,21 @@ const CATEGORIES: { id: CategoryId; label: string; desc: string; icon: React.Rea
   { id: 'elec', label: 'Điện & Từ trường', desc: '23 linh kiện, E, Nam châm', icon: <Zap className="w-4 h-4" /> },
   { id: 'optics', label: 'Quang học', desc: 'Thấu kính, Gương, Khe Young', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'thermo_nuc', label: 'Nhiệt & Hạt nhân', desc: 'Xi-lanh khí, Tia α/β/γ', icon: <Flame className="w-4 h-4" /> },
+  { id: 'people_vehicles', label: 'Người & Xe', desc: '14 tư thế người, 9 phương tiện', icon: <Car className="w-4 h-4" /> },
 ];
 
 type SelectedItem =
   | { group: 'shape3d'; id: Shape3DType }
   | { group: 'axis'; id: AxisMode }
   | { group: 'wave'; id: WaveType }
-  | { group: 'physics'; id: PhysicsShapeKind; circuitType?: CircuitComponentType; bfieldDir?: 'in' | 'out' };
+  | {
+      group: 'physics';
+      id: PhysicsShapeKind;
+      circuitType?: CircuitComponentType;
+      bfieldDir?: 'in' | 'out';
+      stickPose?: StickPose;
+      vehicleType?: VehicleType;
+    };
 
 const SHAPE3D_DESC: Record<Shape3DType, string> = {
   cuboid: 'Hình hộp chữ nhật chuẩn sách giáo khoa với các cạnh khuất vẽ nét đứt.',
@@ -560,6 +573,20 @@ const PHYSICS_INFO: Record<
     usage: 'Minh hoạ cấu tạo hạt nhân (A, Z), đồng vị và sơ đồ phản ứng hạt nhân (Lớp 12).',
     howTo: 'Kéo khung vuông. Chọn kích thước hạt nhân (Nhỏ / Vừa / Lớn) và bật/tắt dấu (+).',
   },
+  stick_figure: {
+    name: 'Hình người vận động (Stick)',
+    mode: 'Kéo khung',
+    short: '14 tư thế: Đứng, Đi, Chạy, Đẩy, Kéo, Ném, Nâng vật (2 kiểu), Nhảy (3 kiểu), Đạp xe, Bắn cung, Bắn súng.',
+    usage: 'Minh hoạ sinh động bài toán chuyển động, lực đẩy/kéo, ném vật, công cơ học và động lượng.',
+    howTo: 'Kéo khung chữ nhật. Có thể lật trái ↔ phải nhanh để người quay đúng hướng chuyển động.',
+  },
+  vehicle: {
+    name: 'Ô tô & Phương tiện cơ giới',
+    mode: 'Kéo khung',
+    short: '9 loại: Ô tô con, Xe tải, Xe buýt, Xe máy, Tàu hỏa, Cần cẩu, Máy bay, Thuyền buồm, Tàu thủy.',
+    usage: 'Dùng cho bài toán động học (quãng đường, vận tốc, đuổi nhau), va chạm, hãm phanh và công suất máy.',
+    howTo: 'Kéo khung chữ nhật. Có thể lật trái ↔ phải và bật thêm vạch gió chuyển động.',
+  },
 };
 
 const ANGLE_LABEL_PRESETS = ['', 'α', 'β', 'θ', 'φ', 'i', 'r', '90°'];
@@ -618,6 +645,8 @@ export const ShapesLibraryModal: React.FC = () => {
         setCategory('wave');
       } else if (k === 'curve_preset') {
         setCategory('axis');
+      } else if (k === 'stick_figure' || k === 'vehicle') {
+        setCategory('people_vehicles');
       } else if (k === 'piston' || k === 'radiation' || k === 'phase_change' || k === 'nucleus') {
         setCategory('thermo_nuc');
       } else if (
@@ -641,6 +670,8 @@ export const ShapesLibraryModal: React.FC = () => {
         id: k,
         circuitType: activePhysicsConfig.circuitType,
         bfieldDir: activePhysicsConfig.bfieldDir,
+        stickPose: activePhysicsConfig.stickPose,
+        vehicleType: activePhysicsConfig.vehicleType,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -672,6 +703,8 @@ export const ShapesLibraryModal: React.FC = () => {
       const partial: Partial<PhysicsShapeConfig> = { kind: item.id };
       if (item.circuitType) partial.circuitType = item.circuitType;
       if (item.bfieldDir) partial.bfieldDir = item.bfieldDir;
+      if (item.stickPose) partial.stickPose = item.stickPose;
+      if (item.vehicleType) partial.vehicleType = item.vehicleType;
       setActivePhysicsConfig(partial);
       setTool('physics');
     }
@@ -690,6 +723,8 @@ export const ShapesLibraryModal: React.FC = () => {
       const partial: Partial<PhysicsShapeConfig> = { kind: item.id };
       if (item.circuitType) partial.circuitType = item.circuitType;
       if (item.bfieldDir) partial.bfieldDir = item.bfieldDir;
+      if (item.stickPose) partial.stickPose = item.stickPose;
+      if (item.vehicleType) partial.vehicleType = item.vehicleType;
       setActivePhysicsConfig(partial);
     }
   };
@@ -699,6 +734,8 @@ export const ShapesLibraryModal: React.FC = () => {
     if (item.group === 'physics' && selected.group === 'physics') {
       if (item.id === 'circuit') return selected.circuitType === item.circuitType;
       if (item.id === 'bfield') return selected.bfieldDir === item.bfieldDir;
+      if (item.id === 'stick_figure') return selected.stickPose === item.stickPose;
+      if (item.id === 'vehicle') return selected.vehicleType === item.vehicleType;
     }
     return true;
   };
@@ -764,6 +801,24 @@ export const ShapesLibraryModal: React.FC = () => {
         mode: PHYSICS_INFO.bfield.mode,
         usage: PHYSICS_INFO.bfield.usage,
         howTo: PHYSICS_INFO.bfield.howTo,
+      };
+    }
+    if (selected.id === 'stick_figure') {
+      const p = STICK_POSES.find((sp) => sp.id === (selected.stickPose || activePhysicsConfig.stickPose));
+      return {
+        title: p ? `Hình người: ${p.label}` : PHYSICS_INFO.stick_figure.name,
+        mode: PHYSICS_INFO.stick_figure.mode,
+        usage: PHYSICS_INFO.stick_figure.usage,
+        howTo: PHYSICS_INFO.stick_figure.howTo,
+      };
+    }
+    if (selected.id === 'vehicle') {
+      const v = VEHICLE_TYPES.find((vt) => vt.id === (selected.vehicleType || activePhysicsConfig.vehicleType));
+      return {
+        title: v ? v.label : PHYSICS_INFO.vehicle.name,
+        mode: PHYSICS_INFO.vehicle.mode,
+        usage: PHYSICS_INFO.vehicle.usage,
+        howTo: PHYSICS_INFO.vehicle.howTo,
       };
     }
     const info = PHYSICS_INFO[selected.id];
@@ -1190,6 +1245,85 @@ export const ShapesLibraryModal: React.FC = () => {
                 })}
               </div>
             )}
+            {category === 'people_vehicles' && (
+              <div className="space-y-4">
+                <div>
+                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                    Hình người vận động (dạng stick — 14 tư thế)
+                  </div>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                    {STICK_POSES.map((pose) => {
+                      const item: SelectedItem = { group: 'physics', id: 'stick_figure', stickPose: pose.id };
+                      const active = isSelected(item);
+                      return (
+                        <button
+                          key={pose.id}
+                          onClick={() => selectItem(item)}
+                          onDoubleClick={() => applyItemAndClose(item)}
+                          className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
+                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          }`}
+                        >
+                          <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                            <PhysicsPreview
+                              config={{ ...activePhysicsConfig, kind: 'stick_figure', stickPose: pose.id }}
+                              width={
+                                pose.id === 'cycling' ||
+                                pose.id === 'archery' ||
+                                pose.id === 'shooting' ||
+                                pose.id === 'long_jump' ||
+                                pose.id === 'diving'
+                                  ? 84
+                                  : 62
+                              }
+                              height={62}
+                              showLabels={false}
+                            />
+                          </div>
+                          <div className="text-[11px] font-medium truncate">{pose.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                    Ô tô &amp; Phương tiện cơ giới / Tàu thuyền (9 loại)
+                  </div>
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
+                    {VEHICLE_TYPES.map((vt) => {
+                      const item: SelectedItem = { group: 'physics', id: 'vehicle', vehicleType: vt.id };
+                      const active = isSelected(item);
+                      return (
+                        <button
+                          key={vt.id}
+                          onClick={() => selectItem(item)}
+                          onDoubleClick={() => applyItemAndClose(item)}
+                          className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
+                            active
+                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
+                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          }`}
+                        >
+                          <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                            <PhysicsPreview
+                              config={{ ...activePhysicsConfig, kind: 'vehicle', vehicleType: vt.id }}
+                              width={120}
+                              height={62}
+                              showLabels={false}
+                            />
+                          </div>
+                          <div className="text-[11px] font-medium truncate">{vt.label}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right: Live Preview + Vietnamese Explanation + Customization */}
@@ -1214,8 +1348,10 @@ export const ShapesLibraryModal: React.FC = () => {
                       kind: selected.id,
                       ...(selected.circuitType ? { circuitType: selected.circuitType } : {}),
                       ...(selected.bfieldDir ? { bfieldDir: selected.bfieldDir } : {}),
+                      ...(selected.stickPose ? { stickPose: selected.stickPose } : {}),
+                      ...(selected.vehicleType ? { vehicleType: selected.vehicleType } : {}),
                     }}
-                    width={selected.id === 'phasor' ? 120 : 220}
+                    width={selected.id === 'phasor' || selected.id === 'stick_figure' ? 120 : 220}
                     height={108}
                   />
                 )}
@@ -2139,6 +2275,35 @@ export const ShapesLibraryModal: React.FC = () => {
                           <input type="checkbox" checked={activePhysicsConfig.nucleusShowPlus} onChange={(e) => setActivePhysicsConfig({ nucleusShowPlus: e.target.checked })} className="accent-blue-500" />
                         </label>
                       </>
+                    )}
+
+                    {selected.id === 'stick_figure' && (
+                      <button
+                        onClick={() => setActivePhysicsConfig({ stickFlip: !activePhysicsConfig.stickFlip })}
+                        className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                      >
+                        ⇄ Quay hướng: {activePhysicsConfig.stickFlip ? 'Sang trái' : 'Sang phải'}
+                      </button>
+                    )}
+
+                    {selected.id === 'vehicle' && (
+                      <div className="space-y-2">
+                        <button
+                          onClick={() => setActivePhysicsConfig({ vehicleFlip: !activePhysicsConfig.vehicleFlip })}
+                          className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                        >
+                          ⇄ Quay hướng: {activePhysicsConfig.vehicleFlip ? 'Sang trái' : 'Sang phải'}
+                        </button>
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span>Hiện vạch gió chuyển động</span>
+                          <input
+                            type="checkbox"
+                            checked={activePhysicsConfig.vehicleMotionLines}
+                            onChange={(e) => setActivePhysicsConfig({ vehicleMotionLines: e.target.checked })}
+                            className="accent-blue-500"
+                          />
+                        </label>
+                      </div>
                     )}
                   </div>
                 )}

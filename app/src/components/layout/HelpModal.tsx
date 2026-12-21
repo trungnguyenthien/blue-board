@@ -245,7 +245,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose }) => {
                 <div className="space-y-1">
                   <h4 className="text-sm font-semibold text-slate-900">Thư viện Hình thể 3D, Đồ thị, Sóng &amp; Vật lý</h4>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Nhấn biểu tượng <strong>Nguyên tử</strong> trên thanh top để mở modal 9 chuyên đề: <strong>Khối 3D</strong> (6 góc nhìn khác nhau), <strong>Hệ trục XY / Oxyz &amp; Đường cong mẫu</strong>, <strong>Sóng &amp; Con lắc</strong>, <strong>Góc &amp; Cơ học</strong>, <strong>23 linh kiện mạch điện &amp; Điện/Từ trường</strong>, <strong>Quang học</strong>, <strong>Nhiệt &amp; Hạt nhân</strong>, <strong>14 tư thế người &amp; 9 phương tiện</strong>, và <strong>16 mẫu cảnh vật</strong>. Mọi hình thể đều tự vẽ nét mảnh <strong>25%</strong> và hỗ trợ kéo/resize bằng <Kbd>Shift</Kbd>.
+                    Nhấn biểu tượng <strong>Nguyên tử</strong> trên thanh top để mở modal 9 chuyên đề: <strong>Khối 3D</strong> (6 góc nhìn khác nhau), <strong>Hệ trục XY / Oxyz &amp; Đường cong mẫu</strong>, <strong>Sóng &amp; Con lắc</strong>, <strong>Góc &amp; Cơ học</strong>, <strong>23 linh kiện mạch điện &amp; Điện/Từ trường</strong>, <strong>Quang học</strong>, <strong>Nhiệt &amp; Hạt nhân</strong>, <strong>14 tư thế người &amp; 9 phương tiện</strong>, và <strong>16 mẫu cảnh vật</strong>. Mọi hình thể đều tự vẽ theo <strong>cỡ Mảnh chuẩn</strong> và hỗ trợ kéo/resize bằng <Kbd>Shift</Kbd>.
                   </p>
                 </div>
               </div>

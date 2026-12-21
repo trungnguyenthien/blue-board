@@ -257,7 +257,7 @@ export const NotePanel: React.FC = () => {
       if (s.shape3D) {
         drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(s.points), {
           color: s.color,
-          width: baseWidth,
+          width: 2,
           view: s.shape3DView,
           alpha: baseAlpha,
           fillColor: s.fillColor,
@@ -271,7 +271,7 @@ export const NotePanel: React.FC = () => {
       if (s.axisConfig) {
         drawAxisOnCanvas(ctx, s.axisConfig, getStrokeBounds(s.points), {
           color: s.color,
-          width: baseWidth,
+          width: 2,
           alpha: baseAlpha,
           isHoveredBlinking,
           blinkOn,
@@ -283,7 +283,7 @@ export const NotePanel: React.FC = () => {
       if (s.physicsShape) {
         drawPhysicsShapeOnCanvas(ctx, s.physicsShape, s.points, {
           color: s.color,
-          width: baseWidth,
+          width: 2,
           alpha: baseAlpha,
           isHoveredBlinking,
           blinkOn,
@@ -659,7 +659,7 @@ export const NotePanel: React.FC = () => {
           : {
               points: [pt, pt],
               color: strokeColor,
-              width: Math.max(0.5, strokeWidth * 0.25),
+              width: 2,
               isHighlighter: false,
             };
       currentStrokeRef.current = newStroke;

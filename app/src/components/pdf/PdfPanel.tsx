@@ -304,10 +304,11 @@ export const PdfPanel: React.FC = () => {
       const baseWidth = s.isHighlighter ? scaledWidth * 3 : scaledWidth;
       const baseAlpha = s.isHighlighter ? 0.35 : 1;
 
+      const thinObjectWidth = (2 / 800) * pageSize.width;
       if (s.shape3D) {
         drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(pixelPts), {
           color: s.color,
-          width: baseWidth,
+          width: thinObjectWidth,
           view: s.shape3DView,
           alpha: baseAlpha,
           fillColor: s.fillColor,
@@ -321,7 +322,7 @@ export const PdfPanel: React.FC = () => {
       if (s.axisConfig) {
         drawAxisOnCanvas(ctx, s.axisConfig, getStrokeBounds(pixelPts), {
           color: s.color,
-          width: baseWidth,
+          width: thinObjectWidth,
           alpha: baseAlpha,
           isHoveredBlinking,
           blinkOn,
@@ -333,7 +334,7 @@ export const PdfPanel: React.FC = () => {
       if (s.physicsShape) {
         drawPhysicsShapeOnCanvas(ctx, s.physicsShape, pixelPts, {
           color: s.color,
-          width: baseWidth,
+          width: thinObjectWidth,
           alpha: baseAlpha,
           isHoveredBlinking,
           blinkOn,
@@ -736,7 +737,7 @@ export const PdfPanel: React.FC = () => {
           : {
               points: [pt, pt],
               color,
-              width: Math.max(0.5, strokeWidth * 0.25),
+              width: 2,
               isHighlighter: false,
             };
       currentStrokeRef.current = newStroke;
@@ -1106,7 +1107,7 @@ export const PdfPanel: React.FC = () => {
               opacity: 0.25,
             });
           }
-          const s3dThickness = Math.max(0.35, thickness * 0.25);
+          const s3dThickness = Math.max(0.6, (2 / 800) * width);
           for (const path of geo.paths) {
             const pts = path.closed ? [...path.points, path.points[0]] : path.points;
             for (let i = 1; i < pts.length; i++) {
@@ -1149,7 +1150,7 @@ export const PdfPanel: React.FC = () => {
             bounds.height
           );
           const safeText = (t: string) => t.replace(/π/g, 'pi').replace(/[^\x20-\x7E]/g, '');
-          const axisThickness = Math.max(0.35, thickness * 0.25);
+          const axisThickness = Math.max(0.6, (2 / 800) * width);
           const fontSize = Math.max(7, Math.min(11, Math.min(bounds.width, bounds.height) * 0.05));
           const axisFontSize = Math.max(9, fontSize + 2);
 
@@ -1235,7 +1236,7 @@ export const PdfPanel: React.FC = () => {
           const pixelPts = s.points.map((p) => ({ x: p.x * width, y: p.y * height }));
           drawPhysicsShapeOnPdf(page, s.physicsShape, pixelPts, height, {
             color: c,
-            thickness,
+            thickness: Math.max(0.6, (2 / 800) * width),
             opacity,
           });
           continue;

@@ -21,6 +21,7 @@ import { getAxisGeometry, XYZ_STYLE_OPTIONS, type AxisConfig, type AxisMode } fr
 import {
   CIRCUIT_COMPONENTS,
   STICK_POSES,
+  AIM_ANGLES,
   VEHICLE_TYPES,
   SCENERY_TREES,
   SCENERY_POLES,
@@ -775,7 +776,7 @@ export const ShapesLibraryModal: React.FC = () => {
         title: opt.label,
         mode: 'Kéo khung chữ nhật',
         usage: SHAPE3D_DESC[selected.id],
-        howTo: 'Nhấn và kéo khung chữ nhật trên bảng Note hoặc PDF để đặt khối. Nét vẽ tự động mảnh bằng 25% độ dày nét hiện tại; các cạnh khuất vẽ nét đứt.',
+        howTo: 'Nhấn và kéo khung chữ nhật trên bảng Note hoặc PDF để đặt khối. Nét vẽ tự động dùng cỡ Mảnh chuẩn; các cạnh khuất vẽ nét đứt.',
       };
     }
     if (selected.group === 'axis') {
@@ -879,7 +880,7 @@ export const ShapesLibraryModal: React.FC = () => {
               Thư viện Hình thể 3D, Đồ thị, Sóng &amp; Vật lý
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Nét vẽ tự động mảnh bằng <strong className="text-blue-600">25%</strong> độ dày nét đang chọn — hoạt động đồng bộ trên cả Note và PDF.
+              Nét vẽ tự động dùng <strong className="text-blue-600">cỡ Mảnh chuẩn</strong> — hoạt động đồng bộ trên cả Note và PDF.
             </p>
           </div>
           <button
@@ -2391,12 +2392,46 @@ export const ShapesLibraryModal: React.FC = () => {
                     )}
 
                     {selected.id === 'stick_figure' && (
-                      <button
-                        onClick={() => setActivePhysicsConfig({ stickFlip: !activePhysicsConfig.stickFlip })}
-                        className="w-full py-1.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
-                      >
-                        ⇄ Quay hướng: {activePhysicsConfig.stickFlip ? 'Sang trái' : 'Sang phải'}
-                      </button>
+                      <div className="space-y-2">
+                        <button
+                          onClick={() => setActivePhysicsConfig({ stickFlip: !activePhysicsConfig.stickFlip })}
+                          className="w-full py-1.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        >
+                          ⇄ Quay hướng: {activePhysicsConfig.stickFlip ? 'Sang trái' : 'Sang phải'}
+                        </button>
+                        {((selected.stickPose || activePhysicsConfig.stickPose) === 'archery' ||
+                          (selected.stickPose || activePhysicsConfig.stickPose) === 'shooting') && (
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-semibold text-slate-600">Góc bắn</div>
+                            <div className="grid grid-cols-5 gap-1">
+                              {AIM_ANGLES.map((deg) => (
+                                <button
+                                  key={deg}
+                                  onClick={() => setActivePhysicsConfig({ stickAimAngle: deg })}
+                                  className={`p-1 rounded-lg flex flex-col items-center gap-0.5 border transition-colors cursor-pointer ${
+                                    activePhysicsConfig.stickAimAngle === deg
+                                      ? 'bg-blue-50 border-blue-500 text-blue-700'
+                                      : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'
+                                  }`}
+                                >
+                                  <PhysicsPreview
+                                    config={{
+                                      ...activePhysicsConfig,
+                                      kind: 'stick_figure',
+                                      stickPose: selected.stickPose || activePhysicsConfig.stickPose,
+                                      stickAimAngle: deg,
+                                    }}
+                                    width={42}
+                                    height={34}
+                                    showLabels={false}
+                                  />
+                                  <span className="text-[9px] font-semibold">{deg}°</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
 
                     {selected.id === 'vehicle' && (

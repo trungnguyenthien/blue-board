@@ -373,6 +373,9 @@ export const SCENERY_BUILDINGS: { id: SceneryVariant; label: string }[] = [
   { id: 'building_factory', label: 'Nhà xưởng / Trường học' },
 ];
 
+export type AimAngle = 0 | 30 | 45 | 60 | 90;
+export const AIM_ANGLES: AimAngle[] = [0, 30, 45, 60, 90];
+
 export type StickPose =
   | 'standing'
   | 'walking'
@@ -654,6 +657,7 @@ export interface PhysicsShapeConfig {
   // Stick figure (Hình người vận động)
   stickPose: StickPose;
   stickFlip: boolean;
+  stickAimAngle: AimAngle;
 
   // Vehicle (Ô tô & Phương tiện cơ giới)
   vehicleType: VehicleType;
@@ -827,6 +831,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
 
   stickPose: 'running',
   stickFlip: false,
+  stickAimAngle: 0,
 
   vehicleType: 'sedan',
   vehicleFlip: false,
@@ -3732,55 +3737,111 @@ function buildStickFigure(out: RenderPrimitives, config: PhysicsShapeConfig, poi
       seg(0.36, 0.48, 0.54, 0.62);
       seg(0.54, 0.62, 0.46, 0.76);
       break;
-    case 'archery':
+    case 'archery': {
+      const aimDeg = config.stickAimAngle ?? 0;
+      const drop = (aimDeg / 90) * 0.22;
+      const bodyX = aimDeg >= 60 ? 0.44 : 0.32;
+      const shU = bodyX;
+      const shV = 0.34 + drop;
       // Archer body
-      circ(0.32, 0.16, 0.1);
-      seg(0.32, 0.25, 0.32, 0.58);
+      circ(bodyX, 0.19 + drop * 0.92, 0.09);
+      seg(bodyX, 0.27 + drop * 0.94, bodyX, 0.58 + drop * 0.5);
       // Wide braced legs
-      seg(0.32, 0.58, 0.19, 0.94);
-      seg(0.32, 0.58, 0.45, 0.94);
-      // Front arm holding bow straight forward
-      seg(0.32, 0.34, 0.64, 0.34);
-      // Back arm pulling bowstring back
-      seg(0.32, 0.34, 0.16, 0.3);
-      seg(0.16, 0.3, 0.28, 0.34);
-      // Curved bow (quadratic curve)
-      {
-        const bowTop = mapP(0.62, 0.12);
-        const bowMid = mapP(0.76, 0.34);
-        const bowBot = mapP(0.62, 0.56);
-        out.polygons.push({ points: quadBezierPts(bowTop, bowMid, bowBot, 16), closed: false, widthFactor: 1.0 });
-        // Pulled bowstring (top -> hand -> bottom)
-        const hand = mapP(0.28, 0.34);
-        out.segments.push(
-          { x1: bowTop.x, y1: bowTop.y, x2: hand.x, y2: hand.y, widthFactor: 0.5 },
-          { x1: hand.x, y1: hand.y, x2: bowBot.x, y2: bowBot.y, widthFactor: 0.5 }
-        );
-      }
+      seg(bodyX, 0.58 + drop * 0.5, bodyX - 0.12, 0.94);
+      seg(bodyX, 0.58 + drop * 0.5, bodyX + 0.12, 0.94);
+
+      // Isotropic rotation around shoulder
+      const rad = (-aimDeg * Math.PI) / 180;
+      const dirX = Math.cos(rad) * (flip ? -1 : 1);
+      const dirY = Math.sin(rad);
+      const perpX = -Math.sin(rad) * (flip ? -1 : 1);
+      const perpY = Math.cos(rad);
+      const unit = Math.min(sizeW, sizeH);
+      const sh = mapP(shU, shV);
+      const ap = (along: number, across = 0): PhysPoint => ({
+        x: sh.x + (along * dirX + across * perpX) * unit,
+        y: sh.y + (along * dirY + across * perpY) * unit,
+      });
+
+      // Front arm holding bow + back arm pulling string
+      const bowGrip = ap(0.38, 0);
+      const drawHand = ap(-0.04, 0);
+      const elbow = ap(-0.16, -0.05);
+      out.segments.push(
+        { x1: sh.x, y1: sh.y, x2: bowGrip.x, y2: bowGrip.y, widthFactor: 1.05 },
+        { x1: sh.x, y1: sh.y, x2: elbow.x, y2: elbow.y, widthFactor: 1.05 },
+        { x1: elbow.x, y1: elbow.y, x2: drawHand.x, y2: drawHand.y, widthFactor: 1.05 }
+      );
+      // Curved bow & string
+      const bowTop = ap(0.32, -0.22);
+      const bowMid = ap(0.49, 0);
+      const bowBot = ap(0.32, 0.22);
+      out.polygons.push({ points: quadBezierPts(bowTop, bowMid, bowBot, 16), closed: false, widthFactor: 1.0 });
+      out.segments.push(
+        { x1: bowTop.x, y1: bowTop.y, x2: drawHand.x, y2: drawHand.y, widthFactor: 0.5 },
+        { x1: drawHand.x, y1: drawHand.y, x2: bowBot.x, y2: bowBot.y, widthFactor: 0.5 }
+      );
       // Arrow + arrowhead
-      seg(0.26, 0.34, 0.92, 0.34, 0.75);
-      {
-        const tip = mapP(0.92, 0.34);
-        pushArrowLines(out, tip, flip ? Math.PI : 0, Math.max(5, sizeW * 0.08), Math.max(2.5, sizeW * 0.04), 0.75);
-      }
+      const arrowTail = ap(-0.08, 0);
+      const arrowTip = ap(0.66, 0);
+      out.segments.push({ x1: arrowTail.x, y1: arrowTail.y, x2: arrowTip.x, y2: arrowTip.y, widthFactor: 0.78 });
+      pushArrowLines(
+        out,
+        arrowTip,
+        Math.atan2(dirY, dirX),
+        Math.max(5, unit * 0.085),
+        Math.max(2.5, unit * 0.042),
+        0.78
+      );
       break;
-    case 'shooting':
-      // Shooter body leaning slightly forward
-      circ(0.3, 0.17, 0.1);
-      seg(0.3, 0.26, 0.28, 0.58);
+    }
+    case 'shooting': {
+      const aimDeg = config.stickAimAngle ?? 0;
+      const drop = (aimDeg / 90) * 0.22;
+      const bodyX = aimDeg >= 60 ? 0.44 : 0.3;
+      const shU = bodyX;
+      const shV = 0.35 + drop;
+      // Shooter body
+      circ(bodyX, 0.19 + drop * 0.92, 0.09);
+      seg(bodyX, 0.27 + drop * 0.94, bodyX - 0.01, 0.58 + drop * 0.5);
       // Braced legs
-      seg(0.28, 0.58, 0.15, 0.94);
-      seg(0.28, 0.58, 0.43, 0.94);
+      seg(bodyX - 0.01, 0.58 + drop * 0.5, bodyX - 0.13, 0.94);
+      seg(bodyX - 0.01, 0.58 + drop * 0.5, bodyX + 0.12, 0.94);
+
+      // Isotropic rotation around shoulder
+      const rad = (-aimDeg * Math.PI) / 180;
+      const dirX = Math.cos(rad) * (flip ? -1 : 1);
+      const dirY = Math.sin(rad);
+      const perpX = -Math.sin(rad) * (flip ? -1 : 1);
+      const perpY = Math.cos(rad);
+      const unit = Math.min(sizeW, sizeH);
+      const sh = mapP(shU, shV);
+      const ap = (along: number, across = 0): PhysPoint => ({
+        x: sh.x + (along * dirX + across * perpX) * unit,
+        y: sh.y + (along * dirY + across * perpY) * unit,
+      });
+
       // Back arm & front arm holding rifle
-      seg(0.3, 0.35, 0.44, 0.4);
-      seg(0.44, 0.4, 0.42, 0.33);
-      seg(0.3, 0.35, 0.58, 0.35);
-      // Rifle stock + receiver + long barrel
-      seg(0.32, 0.38, 0.44, 0.32, 1.4);
-      seg(0.44, 0.32, 0.94, 0.32, 1.15);
-      // Small trigger/grip detail
-      seg(0.44, 0.32, 0.42, 0.41, 0.85);
+      const elbow = ap(0.14, 0.07);
+      const trigger = ap(0.14, -0.02);
+      const foreGrip = ap(0.32, -0.02);
+      out.segments.push(
+        { x1: sh.x, y1: sh.y, x2: elbow.x, y2: elbow.y, widthFactor: 1.05 },
+        { x1: elbow.x, y1: elbow.y, x2: trigger.x, y2: trigger.y, widthFactor: 1.05 },
+        { x1: sh.x, y1: sh.y, x2: foreGrip.x, y2: foreGrip.y, widthFactor: 1.05 }
+      );
+      // Rifle stock + barrel + grip
+      const stock = ap(0.01, 0.04);
+      const receiver = ap(0.15, -0.03);
+      const muzzle = ap(0.68, -0.03);
+      const gripBot = ap(0.13, 0.07);
+      out.segments.push(
+        { x1: stock.x, y1: stock.y, x2: receiver.x, y2: receiver.y, widthFactor: 1.4 },
+        { x1: receiver.x, y1: receiver.y, x2: muzzle.x, y2: muzzle.y, widthFactor: 1.15 },
+        { x1: receiver.x, y1: receiver.y, x2: gripBot.x, y2: gripBot.y, widthFactor: 0.85 }
+      );
       break;
+    }
     case 'lifting_low':
       // Squatting body leaning slightly forward
       circ(0.48, 0.28, 0.11);
@@ -4594,7 +4655,7 @@ export function drawPhysicsShapeOnCanvas(
     }
   }
 
-  const thinBase = Math.max(0.5, width * 0.25);
+  const thinBase = Math.max(0.8, width);
   const baseFont = Math.max(11, Math.min(16, 11 + width * 0.9));
   ctx.strokeStyle = activeColor;
   ctx.fillStyle = activeColor;
@@ -4716,7 +4777,7 @@ export function drawPhysicsShapeOnPdf(
   if (points.length < 2) return;
   const prims = getPhysicsRenderPrimitives(config, points, Math.max(1.5, opts.thickness * 1.4));
   const { color, thickness, opacity } = opts;
-  const thinBase = Math.max(0.35, thickness * 0.25);
+  const thinBase = Math.max(0.6, thickness);
 
   for (const s of prims.segments) {
     page.drawLine({

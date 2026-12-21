@@ -399,7 +399,7 @@ export function drawAxisOnCanvas(
   } = opts;
 
   const geo = getAxisGeometry(config, minX, minY, width, height);
-  const axisWidth = Math.max(0.5, lineWidth * 0.25);
+  const axisWidth = Math.max(0.8, lineWidth);
   const strokeColor = isHoveredBlinking
     ? blinkOn
       ? isEraserMode

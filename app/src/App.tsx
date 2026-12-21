@@ -11,6 +11,8 @@ import {
   HelpCircle,
   Download,
   RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useBoardStore, type ViewType } from './store/useBoardStore';
 import { PaneHeader } from './components/layout/PaneHeader';
@@ -121,6 +123,17 @@ export function App() {
     setEditingSessionName('');
   };
 
+  const stepPaneRatio = (delta: -1 | 1) => {
+    setLeftPaneSize((prev) => {
+      const idx = PANE_RATIOS.indexOf(prev);
+      const curIdx = idx === -1 ? 3 : idx;
+      const nextIdx = Math.max(0, Math.min(PANE_RATIOS.length - 1, curIdx + delta));
+      const next = PANE_RATIOS[nextIdx];
+      savePaneSizeCookie(next);
+      return next;
+    });
+  };
+
   // ArrowLeft / ArrowRight to step through preset ratios
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -128,17 +141,7 @@ export function App() {
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
-        setLeftPaneSize((prev) => {
-          const idx = PANE_RATIOS.indexOf(prev);
-          const curIdx = idx === -1 ? 3 : idx;
-          const nextIdx =
-            e.key === 'ArrowLeft'
-              ? Math.max(0, curIdx - 1)
-              : Math.min(PANE_RATIOS.length - 1, curIdx + 1);
-          const next = PANE_RATIOS[nextIdx];
-          savePaneSizeCookie(next);
-          return next;
-        });
+        stepPaneRatio(e.key === 'ArrowLeft' ? -1 : 1);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -429,6 +432,42 @@ export function App() {
           >
             <HelpCircle className="w-4 h-4" />
           </button>
+          {!spotlight && (
+            <div className="flex items-center bg-slate-800 border border-slate-700 rounded-md overflow-hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => stepPaneRatio(-1)}
+                disabled={leftPaneSize === 0}
+                aria-label="Giảm khung trái"
+                title="Giảm kích thước khung trái"
+                className="p-1 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  savePaneSizeCookie(50);
+                  setLeftPaneSize(50);
+                }}
+                aria-label="Đặt tỉ lệ chia 5/5"
+                title="Tỉ lệ chia 2 khung (nhấn để đặt về 5/5)"
+                className="px-1.5 py-0.5 text-[11px] font-mono tabular-nums text-slate-200 hover:bg-slate-700 cursor-pointer"
+              >
+                {leftPaneSize / 10}/{10 - leftPaneSize / 10}
+              </button>
+              <button
+                type="button"
+                onClick={() => stepPaneRatio(1)}
+                disabled={leftPaneSize === 100}
+                aria-label="Tăng khung trái"
+                title="Tăng kích thước khung trái"
+                className="p-1 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           <button
             onClick={toggleDirection}
             aria-label="Đổi hướng chia màn hình"

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Atom, MousePointer2, Pen, Minus, PaintBucket, Eraser, Sigma, Shapes } from 'lucide-react';
+import { Atom, MousePointer2, Hand, Pen, PenTool, Minus, PaintBucket, Eraser, Sigma, Shapes } from 'lucide-react';
 import { useBoardStore, type DrawTool } from '../../store/useBoardStore';
+import { useIsTouchDevice } from '../../utils/device';
 import {
   type ArrowHeadStyle,
   type ArrowSize,
@@ -63,18 +64,22 @@ export const TopDrawToolbar: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
+    pencilOnlyMode,
     lineStyle,
     setTool,
     setColor,
     setStrokeWidth,
     toggleShapeRecognition,
+    togglePencilOnlyMode,
     setLineStyle,
     setMathModalOpen,
     setShapesModalOpen,
   } = useBoardStore();
 
+  const isTouchDevice = useIsTouchDevice();
   const [showLineMenu, setShowLineMenu] = useState(false);
   const menuLineRef = useRef<HTMLDivElement | null>(null);
+  const heldKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!showLineMenu) return;
@@ -87,7 +92,8 @@ export const TopDrawToolbar: React.FC = () => {
     return () => window.removeEventListener('mousedown', onOutsideClick);
   }, [showLineMenu]);
 
-  // Hold-key tool switching: W=pen, E=line, R=fill, T=eraser; release -> select (Q)
+  // Hold-key tool switching on desktop: W=pen, E=line, R=fill, T=eraser; release -> select (Q)
+  // Click/tap tools stay locked (sticky) because heldKeyRef is only set by keyboard events.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -101,21 +107,40 @@ export const TopDrawToolbar: React.FC = () => {
         return;
       }
       const k = e.key.toLowerCase();
-      if (k === 'q') setTool('select');
-      else if (k === 'w') setTool('pen');
-      else if (k === 'e') setTool('line');
-      else if (k === 'r') setTool('fill');
-      else if (k === 't') setTool('eraser');
+      if (k === 'q') {
+        heldKeyRef.current = null;
+        setTool('select');
+      } else if (k === 'w') {
+        heldKeyRef.current = k;
+        setTool('pen');
+      } else if (k === 'e') {
+        heldKeyRef.current = k;
+        setTool('line');
+      } else if (k === 'r') {
+        heldKeyRef.current = k;
+        setTool('fill');
+      } else if (k === 't') {
+        heldKeyRef.current = k;
+        setTool('eraser');
+      }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === 'w' || k === 'e' || k === 'r' || k === 't') {
-        setTool('select');
+        if (heldKeyRef.current === k) {
+          heldKeyRef.current = null;
+          setTool('select');
+        }
       }
     };
 
-    const onBlur = () => setTool('select');
+    const onBlur = () => {
+      if (heldKeyRef.current !== null) {
+        heldKeyRef.current = null;
+        setTool('select');
+      }
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -128,18 +153,19 @@ export const TopDrawToolbar: React.FC = () => {
   }, [setTool, setColor]);
 
   const tools: { id: DrawTool; icon: React.ReactNode; label: string }[] = [
-    { id: 'select', icon: <MousePointer2 className="w-3.5 h-3.5" />, label: 'Chọn / Cuộn (Q - Mặc định)' },
-    { id: 'pen', icon: <Pen className="w-3.5 h-3.5" />, label: 'Bút viết (Giữ W)' },
-    { id: 'line', icon: <Minus className="w-3.5 h-3.5 -rotate-45" />, label: 'Kẻ đường thẳng (Giữ E)' },
-    { id: 'fill', icon: <PaintBucket className="w-3.5 h-3.5" />, label: 'Tô màu hình (Giữ R)' },
-    { id: 'eraser', icon: <Eraser className="w-3.5 h-3.5" />, label: 'Tẩy nét (Giữ T)' },
+    { id: 'select', icon: <MousePointer2 className="w-3.5 h-3.5" />, label: isTouchDevice ? 'Chọn / Di chuyển / Resize' : 'Chọn / Cuộn (Q - Mặc định)' },
+    { id: 'hand', icon: <Hand className="w-3.5 h-3.5" />, label: 'Bàn tay kéo khung nhìn' },
+    { id: 'pen', icon: <Pen className="w-3.5 h-3.5" />, label: isTouchDevice ? 'Bút viết' : 'Bút viết (Giữ W)' },
+    { id: 'line', icon: <Minus className="w-3.5 h-3.5 -rotate-45" />, label: isTouchDevice ? 'Đường thẳng / Vectơ / Nét đứt' : 'Kẻ đường thẳng (Giữ E)' },
+    { id: 'fill', icon: <PaintBucket className="w-3.5 h-3.5" />, label: isTouchDevice ? 'Tô màu vùng kín' : 'Tô màu hình (Giữ R)' },
+    { id: 'eraser', icon: <Eraser className="w-3.5 h-3.5" />, label: isTouchDevice ? 'Tẩy nét' : 'Tẩy nét (Giữ T)' },
   ];
 
   const isLibraryToolActive =
     tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics';
 
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-xl">
+    <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-xl max-w-full overflow-x-auto">
       {/* Tool selection */}
       <div className="flex items-center gap-1 pr-2 border-r border-slate-700">
         {tools.map((t) =>
@@ -331,6 +357,26 @@ export const TopDrawToolbar: React.FC = () => {
         >
           <Sigma className="w-3.5 h-3.5" />
         </button>
+
+        {isTouchDevice && (
+          <button
+            onClick={togglePencilOnlyMode}
+            title={
+              pencilOnlyMode
+                ? 'Đang bật chế độ Apple Pencil: chỉ bút mới vẽ, ngón tay để kéo trang (nhấn để tắt)'
+                : 'Bật chế độ Apple Pencil: chỉ bút mới vẽ, ngón tay để kéo trang (chống tì tay)'
+            }
+            aria-label="Chế độ chỉ vẽ bằng Apple Pencil"
+            aria-pressed={pencilOnlyMode}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              pencilOnlyMode
+                ? 'bg-sky-600 text-white shadow-sm ring-1 ring-sky-300'
+                : 'text-slate-400 hover:bg-slate-700 hover:text-white'
+            }`}
+          >
+            <PenTool className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Color selection */}
@@ -340,7 +386,7 @@ export const TopDrawToolbar: React.FC = () => {
             key={c.value}
             onClick={() => {
               setColor(c.value);
-              if (tool === 'select' || tool === 'eraser') setTool('pen');
+              if (tool === 'select' || tool === 'eraser' || tool === 'hand') setTool('pen');
             }}
             title={`${c.name} (${idx + 1})`}
             className={`w-4 h-4 rounded-full border transition-transform cursor-pointer ${

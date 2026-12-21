@@ -21,7 +21,7 @@ import {
 } from '../utils/physicsShapes';
 
 export type ViewType = 'pdf' | 'note' | 'camera';
-export type DrawTool = 'select' | 'pen' | 'highlighter' | 'line' | 'shape3d' | 'wave' | 'axis' | 'physics' | 'fill' | 'eraser';
+export type DrawTool = 'select' | 'hand' | 'pen' | 'highlighter' | 'line' | 'shape3d' | 'wave' | 'axis' | 'physics' | 'fill' | 'eraser';
 export type ShapeToolType = 'shape3d' | 'wave' | 'axis' | 'physics';
 export type PaneSide = 'left' | 'right';
 export type NoteBg = 'white' | 'black';
@@ -90,6 +90,7 @@ interface BoardState {
   color: string;
   strokeWidth: number;
   shapeRecognition: boolean;
+  pencilOnlyMode: boolean;
   activeShape3D: Shape3DType;
   activeShape3DView: Shape3DView;
   waveType: WaveType;
@@ -136,6 +137,7 @@ interface BoardState {
   setColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
   toggleShapeRecognition: () => void;
+  togglePencilOnlyMode: () => void;
   setActiveShape3D: (shape: Shape3DType) => void;
   setActiveShape3DView: (view: Shape3DView) => void;
   setWaveType: (waveType: WaveType) => void;
@@ -232,6 +234,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   color: '#1d4ed8',
   strokeWidth: 3,
   shapeRecognition: true,
+  pencilOnlyMode: false,
   activeShape3D: 'cuboid',
   activeShape3DView: 'default',
   waveType: 'sin',
@@ -464,6 +467,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
   toggleShapeRecognition: () =>
     set((state) => ({ shapeRecognition: !state.shapeRecognition })),
+  togglePencilOnlyMode: () =>
+    set((state) => ({ pencilOnlyMode: !state.pencilOnlyMode })),
   setActiveShape3D: (activeShape3D) => set({ activeShape3D }),
   setActiveShape3DView: (activeShape3DView) => set({ activeShape3DView }),
   setWaveType: (waveType) => set({ waveType }),

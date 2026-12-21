@@ -14,9 +14,12 @@ import {
   Undo2,
   Minus,
   Plus,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useBoardStore, type NormalizedStroke } from '../../store/useBoardStore';
+import { useTouchViewportGestures } from '../../hooks/useTouchViewportGestures';
+import { useIsTouchDevice } from '../../utils/device';
 import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
 import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
@@ -49,6 +52,7 @@ export const PdfPanel: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
+    pencilOnlyMode,
     activeShape3D,
     activeShape3DView,
     waveType,
@@ -129,6 +133,63 @@ export const PdfPanel: React.FC = () => {
   } | null>(null);
 
   const isEraserMode = tool === 'eraser';
+  const isHandPan = spaceHeld || tool === 'hand';
+  const isTouchDevice = useIsTouchDevice();
+  const lastPenActiveAtRef = useRef<number>(0);
+
+  useTouchViewportGestures({
+    containerRef: viewportRef,
+    scale,
+    minScale: 0.5,
+    maxScale: 3,
+    throttleScaleMs: 120,
+    onScaleChange: setScale,
+    onUndo: () => {
+      setAnnotations((prev) => ({
+        ...prev,
+        [pageNum]: (prev[pageNum] || []).slice(0, -1),
+      }));
+    },
+    onTwoFingerStart: () => {
+      if (isDrawingRef.current) {
+        isDrawingRef.current = false;
+        currentStrokeRef.current = null;
+        shape3DStartRef.current = null;
+        angleDraftRef.current = null;
+        setAnnotations((prev) => ({
+          ...prev,
+          [pageNum]: (prev[pageNum] || []).slice(0, -1),
+        }));
+      }
+      setMarqueeBox(null);
+      strokeTransformRef.current = null;
+    },
+  });
+
+  const selectionBounds = React.useMemo(() => {
+    if (selectedIndices.length === 0 || pageSize.width <= 0 || pageSize.height <= 0) {
+      return null;
+    }
+    const list = annotations[pageNum] || [];
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const i of selectedIndices) {
+      const s = list[i];
+      if (!s) continue;
+      for (const p of s.points) {
+        const px = p.x * pageSize.width;
+        const py = p.y * pageSize.height;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+    }
+    if (minX === Infinity) return null;
+    return { minX, maxX, minY, maxY };
+  }, [selectedIndices, annotations, pageNum, pageSize]);
   const activeHoveredIdx = shiftHeld || isEraserMode ? hoveredStrokeIdx : null;
 
   useEffect(() => {
@@ -518,6 +579,15 @@ export const PdfPanel: React.FC = () => {
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!pdfDoc) return;
+    if (e.pointerType === 'pen') {
+      lastPenActiveAtRef.current = Date.now();
+    } else if (
+      e.pointerType === 'touch' &&
+      (pencilOnlyMode || Date.now() - lastPenActiveAtRef.current < 350)
+    ) {
+      // Palm rejection / Pencil-only mode: let touch bubble to viewport pan handler
+      return;
+    }
     const pt = getNormPoint(e);
     if (pendingMathLatex) {
       setPdfMathItems((prev) => ({
@@ -537,7 +607,7 @@ export const PdfPanel: React.FC = () => {
       return;
     }
     
-    if (e.shiftKey) {
+    if (e.shiftKey || (tool === 'select' && e.pointerType !== 'mouse' && !pencilOnlyMode)) {
       e.currentTarget.setPointerCapture(e.pointerId);
       const list = annotations[pageNum] || [];
       const getGroupBox = (indices: number[]) => {
@@ -627,9 +697,14 @@ export const PdfPanel: React.FC = () => {
       return;
     }
 
-    if (tool === 'select') return;
+    const effectiveTool =
+      pencilOnlyMode && e.pointerType === 'pen' && (tool === 'select' || tool === 'hand')
+        ? 'pen'
+        : tool;
 
-    if (tool === 'fill') {
+    if (effectiveTool === 'select' || effectiveTool === 'hand') return;
+
+    if (effectiveTool === 'fill') {
       if (pageSize.width > 0 && pageSize.height > 0) {
         const list = annotations[pageNum] || [];
         const pixelStrokes = list.map((s) =>
@@ -769,13 +844,13 @@ export const PdfPanel: React.FC = () => {
       points: [pt],
       color,
       width: strokeWidth,
-      isHighlighter: tool === 'highlighter',
+      isHighlighter: effectiveTool === 'highlighter',
       lineStyle:
-        tool === 'line'
+        effectiveTool === 'line'
           ? hasCustomLineStyle(lineStyle)
             ? { ...lineStyle }
             : undefined
-          : tool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
+          : effectiveTool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
           ? { ...DEFAULT_LINE_STYLE, dash: lineStyle.dash, thin: lineStyle.thin }
           : undefined,
     };
@@ -1409,7 +1484,9 @@ export const PdfPanel: React.FC = () => {
       <div
         ref={viewportRef}
         onPointerDown={(e) => {
-          if (!spaceHeld || !viewportRef.current) return;
+          const allowPan =
+            e.isPrimary && (isHandPan || (pencilOnlyMode && e.pointerType === 'touch'));
+          if (!allowPan || !viewportRef.current) return;
           e.preventDefault();
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -1432,8 +1509,14 @@ export const PdfPanel: React.FC = () => {
             setIsPanning(false);
           }
         }}
+        onPointerCancel={() => {
+          if (panRef.current) {
+            panRef.current = null;
+            setIsPanning(false);
+          }
+        }}
         className={`flex-1 overflow-auto p-4 ${
-          spaceHeld ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+          isHandPan ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
         }`}
       >
         {!pdfDoc ? (
@@ -1461,12 +1544,12 @@ export const PdfPanel: React.FC = () => {
               }}
               style={{
                 cursor:
-                  !spaceHeld && !pendingMathLatex && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
+                  !isHandPan && !pendingMathLatex && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
                     ? getColoredToolCursor(tool, color)
                     : undefined,
               }}
               className={`absolute inset-0 touch-none ${
-                spaceHeld
+                isHandPan
                   ? 'pointer-events-none'
                   : pendingMathLatex
                   ? 'cursor-crosshair pointer-events-auto'
@@ -1475,7 +1558,9 @@ export const PdfPanel: React.FC = () => {
                   : isEraserMode
                   ? 'cursor-eraser pointer-events-auto'
                   : tool === 'select'
-                  ? 'pointer-events-none'
+                  ? isTouchDevice || pencilOnlyMode
+                    ? 'pointer-events-auto'
+                    : 'pointer-events-none'
                   : tool === 'fill'
                   ? 'cursor-fill'
                   : tool === 'line'
@@ -1485,6 +1570,49 @@ export const PdfPanel: React.FC = () => {
                   : 'cursor-pen'
               }`}
             />
+            {/* Floating Selection Action Pill (replaces Delete key on iPad/Touch) */}
+            {selectedIndices.length > 0 && selectionBounds && (
+              <div
+                onPointerDown={(e) => e.stopPropagation()}
+                style={{
+                  left: Math.max(
+                    8,
+                    Math.min(pageSize.width - 8, (selectionBounds.minX + selectionBounds.maxX) / 2)
+                  ),
+                  top: Math.max(8, selectionBounds.minY - 44),
+                }}
+                className="absolute -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900/95 text-white text-xs shadow-lg border border-slate-700"
+              >
+                <span className="text-slate-300 font-medium whitespace-nowrap">
+                  {selectedIndices.length} đã chọn
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const delSet = new Set(selectedIndices);
+                    setAnnotations((prev) => ({
+                      ...prev,
+                      [pageNum]: (prev[pageNum] || []).filter((_, i) => !delSet.has(i)),
+                    }));
+                    setSelectedIndices([]);
+                  }}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-medium cursor-pointer"
+                  title="Xoá object đang chọn"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xoá</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIndices([])}
+                  aria-label="Bỏ chọn"
+                  title="Bỏ chọn"
+                  className="p-0.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {/* Placed Math Formulas on PDF */}
             {(pdfMathItems[pageNum] || []).map((m) => (
               <div

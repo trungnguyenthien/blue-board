@@ -4,6 +4,8 @@ import 'katex/dist/katex.min.css';
 import { renderLatexToCanvas } from '../../utils/mathRender';
 import { Trash2, Download, Undo2, StickyNote, Grid3X3, Sun, Moon, Sigma, ZoomIn, ZoomOut, X, Minus, Plus } from 'lucide-react';
 import { useBoardStore, type MathItem, type NoteStroke, type StickyItem } from '../../store/useBoardStore';
+import { useTouchViewportGestures } from '../../hooks/useTouchViewportGestures';
+import { useIsTouchDevice } from '../../utils/device';
 import { recognizeClosedShape, snapLineEndpoint } from '../../utils/shapeRecognition';
 import { getColoredToolCursor } from '../../utils/cursors';
 import { hitTestPolygon, hitTestStrokes, isClosedPolygon } from '../../utils/strokeHitTest';
@@ -40,6 +42,7 @@ export const NotePanel: React.FC = () => {
     color,
     strokeWidth,
     shapeRecognition,
+    pencilOnlyMode,
     activeShape3D,
     activeShape3DView,
     waveType,
@@ -140,7 +143,50 @@ export const NotePanel: React.FC = () => {
   } | null>(null);
 
   const isEraserMode = tool === 'eraser';
+  const isHandPan = spaceHeld || tool === 'hand';
+  const isTouchDevice = useIsTouchDevice();
+  const lastPenActiveAtRef = useRef<number>(0);
   const activeHoveredIdx = shiftHeld || isEraserMode ? hoveredStrokeIdx : null;
+
+  useTouchViewportGestures({
+    containerRef,
+    scale: noteScale,
+    minScale: 0.4,
+    maxScale: 2.5,
+    onScaleChange: setNoteScale,
+    onUndo: () => setStrokes((prev) => prev.slice(0, -1)),
+    onTwoFingerStart: () => {
+      if (isDrawingRef.current) {
+        isDrawingRef.current = false;
+        currentStrokeRef.current = null;
+        shape3DStartRef.current = null;
+        angleDraftRef.current = null;
+        setStrokes((prev) => prev.slice(0, -1));
+      }
+      setMarqueeBox(null);
+      strokeTransformRef.current = null;
+    },
+  });
+
+  const selectionBounds = React.useMemo(() => {
+    if (selectedIndices.length === 0) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const i of selectedIndices) {
+      const s = strokes[i];
+      if (!s) continue;
+      for (const p of s.points) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+    }
+    if (minX === Infinity) return null;
+    return { minX, maxX, minY, maxY };
+  }, [selectedIndices, strokes]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -468,6 +514,16 @@ export const NotePanel: React.FC = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'pen') {
+      lastPenActiveAtRef.current = Date.now();
+    } else if (
+      e.pointerType === 'touch' &&
+      (pencilOnlyMode || Date.now() - lastPenActiveAtRef.current < 350)
+    ) {
+      // Palm rejection / Pencil-only mode: let touch bubble to viewport pan handler
+      return;
+    }
+
     const pt = getPoint(e);
     if (pendingMathLatex) {
       setMathItems((prev) => [
@@ -484,8 +540,8 @@ export const NotePanel: React.FC = () => {
       return;
     }
     
-    // Shift held: Multi-select, Marquee, Group Move or Resize strokes
-    if (e.shiftKey) {
+    // Shift held (PC) or direct touch in Select mode (iPad): Multi-select, Marquee, Move or Resize
+    if (e.shiftKey || (tool === 'select' && e.pointerType !== 'mouse' && !pencilOnlyMode)) {
       e.currentTarget.setPointerCapture(e.pointerId);
       const getGroupBox = (indices: number[]) => {
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -567,9 +623,14 @@ export const NotePanel: React.FC = () => {
       return;
     }
 
-    if (tool === 'select') return;
+    const effectiveTool =
+      pencilOnlyMode && e.pointerType === 'pen' && (tool === 'select' || tool === 'hand')
+        ? 'pen'
+        : tool;
 
-    if (tool === 'fill') {
+    if (effectiveTool === 'select' || effectiveTool === 'hand') return;
+
+    if (effectiveTool === 'fill') {
       const hitIdx = hitTestPolygon(
         strokes.map((s) => s.points),
         pt,
@@ -685,13 +746,13 @@ export const NotePanel: React.FC = () => {
       points: [pt],
       color: strokeColor,
       width: strokeWidth,
-      isHighlighter: tool === 'highlighter',
+      isHighlighter: effectiveTool === 'highlighter',
       lineStyle:
-        tool === 'line'
+        effectiveTool === 'line'
           ? hasCustomLineStyle(lineStyle)
             ? { ...lineStyle }
             : undefined
-          : tool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
+          : effectiveTool === 'pen' && (lineStyle.dash !== 'solid' || lineStyle.thin)
           ? { ...DEFAULT_LINE_STYLE, dash: lineStyle.dash, thin: lineStyle.thin }
           : undefined,
     };
@@ -1374,7 +1435,9 @@ export const NotePanel: React.FC = () => {
       <div
         ref={containerRef}
         onPointerDown={(e) => {
-          if (!spaceHeld || !containerRef.current) return;
+          const allowPan =
+            e.isPrimary && (isHandPan || (pencilOnlyMode && e.pointerType === 'touch'));
+          if (!allowPan || !containerRef.current) return;
           e.preventDefault();
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -1397,8 +1460,14 @@ export const NotePanel: React.FC = () => {
             setIsPanning(false);
           }
         }}
+        onPointerCancel={() => {
+          if (panRef.current) {
+            panRef.current = null;
+            setIsPanning(false);
+          }
+        }}
         className={`relative flex-1 min-h-0 overflow-auto bg-slate-200 p-4 ${
-          spaceHeld ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+          isHandPan ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
         }`}
       >
         <div
@@ -1454,19 +1523,21 @@ export const NotePanel: React.FC = () => {
           }}
           style={{
             cursor:
-              !spaceHeld && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
+              !isHandPan && !shiftHeld && !isEraserMode && (tool === 'pen' || tool === 'line' || tool === 'fill')
                 ? getColoredToolCursor(tool, color)
                 : undefined,
           }}
           className={`w-full h-full touch-none ${
-            spaceHeld
+            isHandPan
               ? 'pointer-events-none'
               : shiftHeld
               ? 'cursor-move'
               : isEraserMode
               ? 'cursor-eraser'
               : tool === 'select'
-              ? 'cursor-default'
+              ? isTouchDevice
+                ? 'cursor-move'
+                : 'cursor-default'
               : tool === 'fill'
               ? 'cursor-fill'
               : tool === 'line'
@@ -1476,6 +1547,44 @@ export const NotePanel: React.FC = () => {
               : 'cursor-pen'
           }`}
         />
+
+        {/* Floating Selection Action Pill (replaces Delete key on iPad/Touch) */}
+        {selectedIndices.length > 0 && selectionBounds && (
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              left: Math.max(8, Math.min(boardWidth - 8, (selectionBounds.minX + selectionBounds.maxX) / 2)),
+              top: Math.max(8, selectionBounds.minY - 44),
+            }}
+            className="absolute -translate-x-1/2 z-30 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-900/95 text-white text-xs shadow-lg border border-slate-700"
+          >
+            <span className="text-slate-300 font-medium whitespace-nowrap">
+              {selectedIndices.length} đã chọn
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const delSet = new Set(selectedIndices);
+                setStrokes((prev) => prev.filter((_, i) => !delSet.has(i)));
+                setSelectedIndices([]);
+              }}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-medium cursor-pointer"
+              title="Xoá object đang chọn"
+            >
+              <Trash2 className="w-3 h-3" />
+              <span>Xoá</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIndices([])}
+              aria-label="Bỏ chọn"
+              title="Bỏ chọn"
+              className="p-0.5 rounded-full text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* Sticky Notes Layer */}
         {stickies.map((sticky) => {

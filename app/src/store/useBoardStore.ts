@@ -125,7 +125,7 @@ interface BoardState {
   createNewSession: (name?: string) => Promise<void>;
   switchSession: (id: string) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
-  renameSession: (name: string) => void;
+  renameSession: (id: string, name: string) => Promise<void>;
 
   // Layout & Tool actions
   setPaneView: (side: PaneSide, nextView: ViewType) => void;
@@ -366,9 +366,51 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set({ sessions: remaining });
   },
 
-  renameSession: (name) => {
-    set({ sessionName: name });
-    scheduleSave(get);
+  renameSession: async (id, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+
+    const now = Date.now();
+    if (id === get().activeSessionId) {
+      set((state) => ({
+        sessionName: trimmed,
+        sessions: state.sessions.map((s) =>
+          s.id === id ? { ...s, name: trimmed, updatedAt: now } : s
+        ),
+      }));
+
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+
+      const s = get();
+      await saveSessionToDB({
+        id: s.activeSessionId,
+        name: trimmed,
+        updatedAt: now,
+        leftView: s.leftView,
+        rightView: s.rightView,
+        direction: s.direction,
+        noteBg: s.noteBg,
+        noteStrokes: s.noteStrokes,
+        noteStickies: s.noteStickies,
+        noteMathItems: s.noteMathItems,
+        noteSnapshot: s.noteSnapshot,
+        pdfFileName: s.pdfFileName,
+        pdfBytes: s.pdfBytes,
+        pdfPageNum: s.pdfPageNum,
+        pdfScale: s.pdfScale,
+        pdfAnnotations: s.pdfAnnotations,
+      });
+    } else {
+      const existing = await loadSessionFromDB(id);
+      if (!existing) return;
+      await saveSessionToDB({ ...existing, name: trimmed, updatedAt: now });
+    }
+
+    const sessions = await listSessionsFromDB();
+    set({ sessions });
   },
 
   setPaneView: (side, nextView) => {

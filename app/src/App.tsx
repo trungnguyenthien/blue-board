@@ -1,5 +1,17 @@
-import { useEffect, useState } from 'react';
-import { Columns2, Rows2, FolderOpen, Plus, Trash2, HelpCircle, Download, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Columns2,
+  Rows2,
+  FolderOpen,
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  HelpCircle,
+  Download,
+  RefreshCw,
+} from 'lucide-react';
 import { useBoardStore, type ViewType } from './store/useBoardStore';
 import { PaneHeader } from './components/layout/PaneHeader';
 import { TopDrawToolbar } from './components/layout/TopDrawToolbar';
@@ -53,11 +65,17 @@ export function App() {
     createNewSession,
     switchSession,
     deleteSession,
+    renameSession,
     toggleDirection,
     toggleSpotlight,
   } = useBoardStore();
 
   const [showSessions, setShowSessions] = useState(false);
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
+  const [newSessionName, setNewSessionName] = useState('');
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingSessionName, setEditingSessionName] = useState('');
+  const sessionDropdownRef = useRef<HTMLDivElement | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [leftPaneSize, setLeftPaneSize] = useState<number>(() => getSavedPaneSize());
   const {
@@ -70,6 +88,38 @@ export function App() {
     closeIosModal,
     handleForceUpdate,
   } = usePwa();
+
+  // Close session dropdown when clicking outside
+  useEffect(() => {
+    if (!showSessions) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        sessionDropdownRef.current &&
+        !sessionDropdownRef.current.contains(e.target as Node)
+      ) {
+        setShowSessions(false);
+        setIsCreatingSession(false);
+        setEditingSessionId(null);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [showSessions]);
+
+  const handleCreateSessionSubmit = async () => {
+    await createNewSession(newSessionName);
+    setNewSessionName('');
+    setIsCreatingSession(false);
+    setShowSessions(false);
+  };
+
+  const handleRenameSessionSubmit = async (id: string) => {
+    const trimmed = editingSessionName.trim();
+    if (!trimmed) return;
+    await renameSession(id, trimmed);
+    setEditingSessionId(null);
+    setEditingSessionName('');
+  };
 
   // ArrowLeft / ArrowRight to step through preset ratios
   useEffect(() => {
@@ -145,9 +195,18 @@ export function App() {
           </span>
 
           {/* Session Switcher */}
-          <div className="relative">
+          <div className="relative" ref={sessionDropdownRef}>
             <button
-              onClick={() => setShowSessions((s) => !s)}
+              onClick={() => {
+                setShowSessions((s) => {
+                  const next = !s;
+                  if (!next) {
+                    setIsCreatingSession(false);
+                    setEditingSessionId(null);
+                  }
+                  return next;
+                });
+              }}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer"
               title="Quản lý phiên học"
             >
@@ -156,13 +215,14 @@ export function App() {
             </button>
 
             {showSessions && (
-              <div className="absolute left-0 top-9 w-64 bg-slate-800 border border-slate-700 rounded-xl shadow-xl p-2 z-50 text-xs">
+              <div className="absolute left-0 top-9 w-72 bg-slate-800 border border-slate-700 rounded-xl shadow-xl p-2 z-50 text-xs">
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-700">
                   <span className="font-semibold text-slate-300">Phiên học đã lưu</span>
                   <button
                     onClick={() => {
-                      createNewSession();
-                      setShowSessions(false);
+                      setIsCreatingSession(true);
+                      setEditingSessionId(null);
+                      setNewSessionName('');
                     }}
                     className="flex items-center gap-1 px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-medium cursor-pointer"
                   >
@@ -171,40 +231,147 @@ export function App() {
                   </button>
                 </div>
 
-                <div className="max-h-56 overflow-y-auto space-y-1">
-                  {sessions.map((s) => (
-                    <div
-                      key={s.id}
-                      className={`flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer ${
-                        s.id === activeSessionId
-                          ? 'bg-blue-600/30 text-blue-200 border border-blue-500/40'
-                          : 'hover:bg-slate-700 text-slate-300'
-                      }`}
-                      onClick={() => {
-                        switchSession(s.id);
-                        setShowSessions(false);
+                {isCreatingSession && (
+                  <form
+                    className="flex items-center gap-1 mb-2 pb-2 border-b border-slate-700"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleCreateSessionSubmit();
+                    }}
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={newSessionName}
+                      onChange={(e) => setNewSessionName(e.target.value)}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === 'Escape') {
+                          setIsCreatingSession(false);
+                          setNewSessionName('');
+                        }
                       }}
+                      placeholder={`Phiên học ${sessions.length + 1}`}
+                      className="flex-1 min-w-0 px-2 py-1 rounded-md bg-slate-900 border border-slate-600 text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-medium cursor-pointer shrink-0"
                     >
-                      <div className="truncate pr-2">
-                        <div className="font-medium truncate">{s.name}</div>
-                        <div className="text-[10px] text-slate-400">
-                          {new Date(s.updatedAt).toLocaleString('vi-VN')}
+                      Tạo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCreatingSession(false);
+                        setNewSessionName('');
+                      }}
+                      aria-label="Hủy tạo phiên mới"
+                      className="p-1 text-slate-400 hover:text-slate-200 rounded cursor-pointer shrink-0"
+                      title="Hủy"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                )}
+
+                <div className="max-h-56 overflow-y-auto space-y-1">
+                  {sessions.map((s) =>
+                    editingSessionId === s.id ? (
+                      <form
+                        key={s.id}
+                        onClick={(e) => e.stopPropagation()}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void handleRenameSessionSubmit(s.id);
+                        }}
+                        className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-700/80 border border-blue-500/50"
+                      >
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingSessionName}
+                          onChange={(e) => setEditingSessionName(e.target.value)}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Escape') {
+                              setEditingSessionId(null);
+                              setEditingSessionName('');
+                            }
+                          }}
+                          className="flex-1 min-w-0 px-2 py-0.5 rounded bg-slate-900 border border-slate-600 text-slate-100 focus:outline-none focus:border-blue-500"
+                        />
+                        <button
+                          type="submit"
+                          aria-label="Lưu tên phiên học"
+                          title="Lưu"
+                          className="p-1 text-emerald-400 hover:text-emerald-300 rounded cursor-pointer shrink-0"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSessionId(null);
+                            setEditingSessionName('');
+                          }}
+                          aria-label="Hủy đổi tên"
+                          title="Hủy"
+                          className="p-1 text-slate-400 hover:text-slate-200 rounded cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </form>
+                    ) : (
+                      <div
+                        key={s.id}
+                        className={`flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer ${
+                          s.id === activeSessionId
+                            ? 'bg-blue-600/30 text-blue-200 border border-blue-500/40'
+                            : 'hover:bg-slate-700 text-slate-300'
+                        }`}
+                        onClick={() => {
+                          switchSession(s.id);
+                          setShowSessions(false);
+                        }}
+                      >
+                        <div className="truncate pr-2">
+                          <div className="font-medium truncate">{s.name}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {new Date(s.updatedAt).toLocaleString('vi-VN')}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingSessionId(s.id);
+                              setEditingSessionName(s.name);
+                              setIsCreatingSession(false);
+                            }}
+                            aria-label="Đổi tên phiên học"
+                            className="p-1 text-slate-400 hover:text-sky-300 rounded cursor-pointer"
+                            title="Đổi tên phiên"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {sessions.length > 1 && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteSession(s.id);
+                              }}
+                              aria-label="Xóa phiên học"
+                              className="p-1 text-slate-400 hover:text-red-400 rounded cursor-pointer"
+                              title="Xóa phiên"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
-                      {sessions.length > 1 && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteSession(s.id);
-                          }}
-                          className="p-1 text-slate-400 hover:text-red-400 rounded cursor-pointer"
-                          title="Xóa phiên"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                    )
+                  )}
                 </div>
               </div>
             )}

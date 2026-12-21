@@ -287,7 +287,29 @@ export type PhysicsShapeKind =
   | 'mirror'
   | 'prism'
   | 'phasor'
-  | 'standing_wave';
+  | 'standing_wave'
+  | 'simple_pendulum'
+  | 'vertical_spring_pendulum'
+  | 'horizontal_spring_pendulum'
+  | 'inclined_spring_pendulum'
+  // Đợt 1: Dùng chung & Cơ học 10
+  | 'dimension'
+  | 'mass_block'
+  | 'parabola'
+  | 'lever'
+  | 'vessel'
+  // Đợt 2: Điện trường, Sóng & Quang 11
+  | 'charge'
+  | 'parallel_plates'
+  | 'longitudinal_wave'
+  | 'interference_2src'
+  | 'young_slits'
+  // Đợt 3: Nhiệt khí, Từ trường, Đồ thị & Hạt nhân 12
+  | 'piston'
+  | 'magnet'
+  | 'coil_3d'
+  | 'curve_preset'
+  | 'radiation';
 
 export type CircuitComponentType =
   | 'resistor'
@@ -398,6 +420,93 @@ export interface PhysicsShapeConfig {
   standingAxis: boolean;
   standingNodes: boolean;
   standingSecondary: 'dashed' | 'faded' | 'solid';
+
+  // Simple pendulum (Con lắc đơn)
+  pendulumAngle: number;
+  pendulumArc: boolean;
+  pendulumShowAlpha: boolean;
+  pendulumShowHeight: boolean;
+  pendulumPeg: boolean;
+
+  // Vertical spring pendulum (Con lắc lò xo thẳng đứng)
+  vSpringMode: 'single' | 'three_states';
+  vSpringMass: 'box' | 'ball';
+  vSpringAxis: boolean;
+
+  // Horizontal spring pendulum (Con lắc lò xo nằm ngang)
+  hSpringPos: 'left' | 'center' | 'right';
+  hSpringAxis: boolean;
+
+  // Inclined spring pendulum (Con lắc lò xo trên mặt phẳng nghiêng)
+  iSpringDir: 'right' | 'left';
+  iSpringAnchor: 'top' | 'bottom';
+  iSpringAngle: boolean;
+  iSpringHatch: boolean;
+
+  // Dimension line (Đường kích thước)
+  dimLabel: string;
+
+  // Mass block / cart (Khối vật / Xe lăn)
+  massStyle: 'block' | 'cart';
+  massCenterDot: boolean;
+  massLabel: string;
+
+  // Parabola (Ném ngang / Ném xiên)
+  parabolaType: 'horizontal' | 'oblique';
+  parabolaV0: boolean;
+  parabolaFlip: boolean;
+
+  // Lever (Đòn bẩy & Điểm tựa)
+  leverFulcrum: 'left' | 'center' | 'right';
+  leverTilt: -15 | 0 | 15;
+
+  // Vessel (Bình chất lỏng / Ống chữ U)
+  vesselType: 'beaker' | 'u_tube';
+  vesselLevel: 'low' | 'mid' | 'high';
+  vesselDepth: boolean;
+
+  // Point charge (Điện tích điểm + / -)
+  chargeSign: 'pos' | 'neg';
+  chargeRays: boolean;
+
+  // Parallel plates (2 bản tụ phẳng có E đều)
+  platesOrient: 'vertical' | 'horizontal';
+  platesFlip: boolean;
+  platesField: boolean;
+
+  // Longitudinal wave (Sóng dọc nén/dãn)
+  longWaveZones: number;
+
+  // 2-source interference (Giao thoa 2 nguồn)
+  interfRings: number;
+  interfLabels: boolean;
+
+  // Young double slit (Hệ khe Young)
+  youngAxis: boolean;
+  youngLabels: boolean;
+
+  // Piston / cylinder (Xi-lanh & Pít-tông)
+  pistonOrient: 'horizontal' | 'vertical';
+  pistonPos: 'low' | 'mid' | 'high';
+  pistonGas: boolean;
+
+  // Magnet (Nam châm thẳng / chữ U)
+  magnetType: 'bar' | 'horseshoe';
+  magnetFlip: boolean;
+  magnetField: boolean;
+
+  // Coil / Solenoid 3D
+  coilType: 'solenoid' | 'loop';
+  coilField: boolean;
+  coilCurrent: boolean;
+
+  // Curve preset (Hyperbol / Hàm mũ / Cộng hưởng)
+  curveType: 'hyperbola' | 'exp_decay' | 'resonance';
+  curveAsymptotes: boolean;
+
+  // Radiation deflection (Tia α, β, γ)
+  radLabels: boolean;
+  radFieldBox: boolean;
 }
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
@@ -472,6 +581,74 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
   standingAxis: true,
   standingNodes: true,
   standingSecondary: 'dashed',
+
+  pendulumAngle: 28,
+  pendulumArc: true,
+  pendulumShowAlpha: true,
+  pendulumShowHeight: false,
+  pendulumPeg: false,
+
+  vSpringMode: 'single',
+  vSpringMass: 'box',
+  vSpringAxis: true,
+
+  hSpringPos: 'center',
+  hSpringAxis: true,
+
+  iSpringDir: 'right',
+  iSpringAnchor: 'top',
+  iSpringAngle: true,
+  iSpringHatch: true,
+
+  dimLabel: 'd',
+
+  massStyle: 'block',
+  massCenterDot: true,
+  massLabel: 'm',
+
+  parabolaType: 'oblique',
+  parabolaV0: true,
+  parabolaFlip: false,
+
+  leverFulcrum: 'center',
+  leverTilt: 0,
+
+  vesselType: 'beaker',
+  vesselLevel: 'mid',
+  vesselDepth: true,
+
+  chargeSign: 'pos',
+  chargeRays: true,
+
+  platesOrient: 'vertical',
+  platesFlip: false,
+  platesField: true,
+
+  longWaveZones: 3,
+
+  interfRings: 4,
+  interfLabels: true,
+
+  youngAxis: true,
+  youngLabels: true,
+
+  pistonOrient: 'horizontal',
+  pistonPos: 'mid',
+  pistonGas: true,
+
+  magnetType: 'bar',
+  magnetFlip: false,
+  magnetField: true,
+
+  coilType: 'solenoid',
+  coilField: true,
+  coilCurrent: true,
+
+  curveType: 'hyperbola',
+  curveAsymptotes: true,
+
+  radLabels: true,
+  radFieldBox: true,
 };
 
 export function getPhysicsInteractionMode(
@@ -482,6 +659,7 @@ export function getPhysicsInteractionMode(
     config.kind === 'spring' ||
     config.kind === 'support' ||
     config.kind === 'circuit' ||
+    config.kind === 'dimension' ||
     (config.kind === 'mirror' && config.mirrorType === 'plane')
   ) {
     return '2point';
@@ -1699,6 +1877,1173 @@ function buildStandingWave(out: RenderPrimitives, config: PhysicsShapeConfig, po
   }
 }
 
+function addSpringZigzag(
+  out: RenderPrimitives,
+  p1: PhysPoint,
+  p2: PhysPoint,
+  turns: number,
+  amp: number,
+  leadRatio = 0.12
+) {
+  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (len < 6) return;
+  const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+  const tf = makeTransform(p1, angle);
+  const lead = Math.min(len * leadRatio, 18);
+  const bodyLen = Math.max(4, len - lead * 2);
+  const pts: PhysPoint[] = [tf(0, 0), tf(lead, 0)];
+  const step = bodyLen / (turns * 2);
+  for (let i = 0; i < turns; i++) {
+    pts.push(tf(lead + (i * 2 + 0.5) * step, -amp));
+    pts.push(tf(lead + (i * 2 + 1.5) * step, amp));
+  }
+  pts.push(tf(lead + bodyLen, 0), tf(len, 0));
+  out.polygons.push({ points: pts, closed: false });
+}
+
+function buildSimplePendulum(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 16 || b.height < 20) return;
+
+  const pivot = { x: b.cx, y: b.minY + Math.min(14, b.height * 0.12) };
+  const ceilHalf = Math.min(b.width * 0.34, Math.max(22, b.height * 0.25));
+  const cL = { x: pivot.x - ceilHalf, y: pivot.y };
+  const cR = { x: pivot.x + ceilHalf, y: pivot.y };
+  out.segments.push({ x1: cL.x, y1: cL.y, x2: cR.x, y2: cR.y });
+  addHatchAlongSegment(out, cL, cR, true, Math.max(7, ceilHalf * 0.28), Math.max(5, Math.min(9, b.height * 0.08)), 45);
+  out.circles.push({ cx: pivot.x, cy: pivot.y, r: Math.max(2, Math.min(3.5, b.height * 0.025)), filled: true });
+
+  const bobR = Math.max(6, Math.min(16, Math.min(b.width, b.height) * 0.1));
+  const maxLen = b.maxY - pivot.y - bobR - 4;
+  const maxSide = b.width * 0.44 - bobR;
+  const deg = Math.max(-65, Math.min(65, config.pendulumAngle || 0));
+  const rad = (deg * Math.PI) / 180;
+  const sinA = Math.abs(Math.sin(rad));
+  const ropeLen = Math.max(18, sinA > 0.2 ? Math.min(maxLen, maxSide / sinA) : maxLen);
+
+  // Vertical reference axis
+  const eqBot = { x: pivot.x, y: pivot.y + ropeLen };
+  out.segments.push({
+    x1: pivot.x,
+    y1: pivot.y,
+    x2: eqBot.x,
+    y2: eqBot.y + bobR * 0.8,
+    dash: [5, 4],
+    widthFactor: 0.5,
+    alphaFactor: 0.7,
+  });
+
+  // Optional peg (đinh chắn)
+  if (config.pendulumPeg) {
+    const pegY = pivot.y + ropeLen * 0.48;
+    const pegR = Math.max(2.5, bobR * 0.3);
+    out.circles.push({ cx: pivot.x, cy: pegY, r: pegR, filled: true });
+    out.labels.push({ x: pivot.x - pegR - 9, y: pegY, text: 'I', sizeFactor: 0.8 });
+  }
+
+  // Trajectory arc + faded extreme bobs
+  const bob = {
+    x: pivot.x + Math.sin(rad) * ropeLen,
+    y: pivot.y + Math.cos(rad) * ropeLen,
+  };
+  if (config.pendulumArc) {
+    const arcHalf = Math.max(Math.abs(rad), (25 * Math.PI) / 180);
+    out.arcs.push({
+      cx: pivot.x,
+      cy: pivot.y,
+      r: ropeLen,
+      startAngle: Math.PI / 2 - arcHalf,
+      endAngle: Math.PI / 2 + arcHalf,
+      dash: [5, 4],
+      widthFactor: 0.55,
+      alphaFactor: 0.65,
+    });
+    if (Math.abs(deg) > 4) {
+      const oppBob = {
+        x: pivot.x - Math.sin(rad) * ropeLen,
+        y: pivot.y + Math.cos(rad) * ropeLen,
+      };
+      out.segments.push({
+        x1: pivot.x,
+        y1: pivot.y,
+        x2: oppBob.x,
+        y2: oppBob.y,
+        dash: [4, 4],
+        widthFactor: 0.55,
+        alphaFactor: 0.42,
+      });
+      out.circles.push({ cx: oppBob.x, cy: oppBob.y, r: bobR, dash: [3, 3], widthFactor: 0.7, alphaFactor: 0.45 });
+    }
+  }
+
+  // Main string & bob
+  out.segments.push({ x1: pivot.x, y1: pivot.y, x2: bob.x, y2: bob.y, widthFactor: 0.9 });
+  out.circles.push({ cx: bob.x, cy: bob.y, r: bobR });
+
+  // Angle arc & α label
+  if (config.pendulumShowAlpha && Math.abs(deg) > 4) {
+    const ar = Math.max(12, Math.min(34, ropeLen * 0.3));
+    const aVert = Math.PI / 2;
+    const aRope = Math.atan2(bob.y - pivot.y, bob.x - pivot.x);
+    out.arcs.push({
+      cx: pivot.x,
+      cy: pivot.y,
+      r: ar,
+      startAngle: Math.min(aVert, aRope),
+      endAngle: Math.max(aVert, aRope),
+      widthFactor: 0.65,
+    });
+    const mid = (aVert + aRope) / 2;
+    out.labels.push({
+      x: pivot.x + Math.cos(mid) * (ar + 11),
+      y: pivot.y + Math.sin(mid) * (ar + 11),
+      text: 'α',
+      sizeFactor: 0.88,
+    });
+  }
+
+  // Height projection h
+  if (config.pendulumShowHeight && Math.abs(deg) > 4) {
+    out.segments.push({
+      x1: bob.x,
+      y1: bob.y,
+      x2: pivot.x,
+      y2: bob.y,
+      dash: [4, 4],
+      widthFactor: 0.5,
+      alphaFactor: 0.8,
+    });
+    const midH = (bob.y + eqBot.y) / 2;
+    out.labels.push({
+      x: pivot.x + (deg >= 0 ? -12 : 12),
+      y: midH,
+      text: 'h',
+      sizeFactor: 0.85,
+    });
+  }
+}
+
+function drawMassShape(
+  out: RenderPrimitives,
+  cx: number,
+  topY: number,
+  size: number,
+  kind: 'box' | 'ball'
+) {
+  if (kind === 'ball') {
+    const r = size * 0.5;
+    out.circles.push({ cx, cy: topY + r, r });
+  } else {
+    out.polygons.push({
+      points: [
+        { x: cx - size * 0.55, y: topY },
+        { x: cx + size * 0.55, y: topY },
+        { x: cx + size * 0.55, y: topY + size * 0.85 },
+        { x: cx - size * 0.55, y: topY + size * 0.85 },
+      ],
+      closed: true,
+    });
+  }
+}
+
+function buildVerticalSpringPendulum(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 18 || b.height < 28) return;
+
+  const ceilY = b.minY + Math.min(14, b.height * 0.1);
+  const cL = { x: b.minX, y: ceilY };
+  const cR = { x: b.maxX, y: ceilY };
+  out.segments.push({ x1: cL.x, y1: cL.y, x2: cR.x, y2: cR.y });
+  addHatchAlongSegment(out, cL, cR, true, Math.max(8, b.width * 0.09), Math.max(5, Math.min(9, b.height * 0.07)), 45);
+
+  const usableH = b.maxY - ceilY;
+  const massSize = Math.max(12, Math.min(28, Math.min(b.width * 0.28, usableH * 0.22)));
+  const springAmp = Math.max(5, Math.min(12, massSize * 0.42));
+
+  if (config.vSpringMode === 'three_states') {
+    const xs = [b.minX + b.width * 0.2, b.minX + b.width * 0.5, b.minX + b.width * 0.8];
+    const y0 = ceilY + usableH * 0.36; // Natural length l₀
+    const yEq = ceilY + usableH * 0.56; // Equilibrium O (stretched Δl₀)
+    const yMax = ceilY + usableH * 0.76; // Displaced x
+
+    addSpringZigzag(out, { x: xs[0], y: ceilY }, { x: xs[0], y: y0 }, 7, springAmp * 0.85, 0.1);
+    addSpringZigzag(out, { x: xs[1], y: ceilY }, { x: xs[1], y: yEq }, 7, springAmp * 0.85, 0.1);
+    addSpringZigzag(out, { x: xs[2], y: ceilY }, { x: xs[2], y: yMax }, 7, springAmp * 0.85, 0.1);
+
+    const mSz = massSize * 0.85;
+    drawMassShape(out, xs[1], yEq, mSz, config.vSpringMass);
+    drawMassShape(out, xs[2], yMax, mSz, config.vSpringMass);
+
+    // Dashed horizontal guide lines
+    out.segments.push(
+      { x1: xs[0], y1: y0, x2: xs[1], y2: y0, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.7 },
+      { x1: xs[1] + mSz * 0.6, y1: yEq, x2: xs[2], y2: yEq, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.7 }
+    );
+    out.labels.push(
+      { x: xs[0] - springAmp - 8, y: (ceilY + y0) / 2, text: 'l₀', sizeFactor: 0.8 },
+      { x: xs[1] - springAmp - 11, y: (y0 + yEq) / 2, text: 'Δl₀', sizeFactor: 0.75 },
+      { x: xs[2] + mSz * 0.78, y: yEq, text: 'O', sizeFactor: 0.78 },
+      { x: xs[2] + mSz * 0.78, y: yMax, text: 'x', sizeFactor: 0.78 }
+    );
+    return;
+  }
+
+  // Single state
+  const cx = config.vSpringAxis ? b.minX + b.width * 0.42 : b.cx;
+  const endY = b.maxY - massSize - 4;
+  addSpringZigzag(out, { x: cx, y: ceilY }, { x: cx, y: endY }, 8, springAmp, 0.12);
+  drawMassShape(out, cx, endY, massSize, config.vSpringMass);
+
+  if (config.vSpringAxis) {
+    const ax = Math.min(b.maxX - 8, cx + massSize * 1.15 + 14);
+    const topA = ceilY + usableH * 0.25;
+    const botA = b.maxY - 2;
+    const midY = endY + massSize * 0.42;
+    out.segments.push({ x1: ax, y1: topA, x2: ax, y2: botA, widthFactor: 0.55 });
+    pushArrowLines(out, { x: ax, y: botA }, Math.PI / 2, 7, 3.5, 0.55);
+    out.segments.push(
+      { x1: cx + massSize * 0.58, y1: midY, x2: ax, y2: midY, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.75 },
+      { x1: ax - 3.5, y1: midY, x2: ax + 3.5, y2: midY, widthFactor: 0.6 }
+    );
+    out.labels.push(
+      { x: ax + 9, y: midY, text: 'O', sizeFactor: 0.8 },
+      { x: ax + 9, y: botA - 4, text: 'x', sizeFactor: 0.82 }
+    );
+  }
+}
+
+function buildHorizontalSpringPendulum(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 30 || b.height < 20) return;
+
+  const floorY = config.hSpringAxis ? b.minY + b.height * 0.68 : b.maxY - Math.min(12, b.height * 0.22);
+  const wallX = b.minX + Math.min(14, b.width * 0.08);
+  const massH = Math.max(14, Math.min(34, (floorY - b.minY) * 0.72));
+  const massW = massH * 1.15;
+
+  // Floor & vertical wall with hatching
+  out.segments.push(
+    { x1: wallX, y1: b.minY, x2: wallX, y2: floorY },
+    { x1: wallX, y1: floorY, x2: b.maxX, y2: floorY }
+  );
+  addHatchAlongSegment(out, { x: wallX, y: b.minY }, { x: wallX, y: floorY }, false, 10, 7, 45);
+  addHatchAlongSegment(out, { x: wallX, y: floorY }, { x: b.maxX, y: floorY }, false, 12, 7, 45);
+
+  const springY = floorY - massH / 2;
+  const usableW = b.maxX - wallX - massW - 8;
+  const posRatio = config.hSpringPos === 'left' ? 0.34 : config.hSpringPos === 'right' ? 0.82 : 0.58;
+  const massLeft = wallX + Math.max(16, usableW * posRatio);
+  const springAmp = Math.max(5, Math.min(12, massH * 0.34));
+
+  addSpringZigzag(out, { x: wallX, y: springY }, { x: massLeft, y: springY }, 8, springAmp, 0.1);
+  out.polygons.push({
+    points: [
+      { x: massLeft, y: floorY - massH },
+      { x: massLeft + massW, y: floorY - massH },
+      { x: massLeft + massW, y: floorY },
+      { x: massLeft, y: floorY },
+    ],
+    closed: true,
+  });
+
+  if (config.hSpringAxis) {
+    const axisY = b.maxY - 6;
+    const xO = wallX + usableW * 0.58 + massW / 2;
+    const ampSpan = usableW * 0.24;
+    const xNeg = xO - ampSpan;
+    const xPos = xO + ampSpan;
+    out.segments.push({ x1: wallX + 6, y1: axisY, x2: b.maxX, y2: axisY, widthFactor: 0.55 });
+    pushArrowLines(out, { x: b.maxX, y: axisY }, 0, 7, 3.5, 0.55);
+
+    for (const [tx, lbl] of [
+      [xNeg, '-A'],
+      [xO, 'O'],
+      [xPos, '+A'],
+    ] as const) {
+      out.segments.push({ x1: tx, y1: axisY - 3, x2: tx, y2: axisY + 3, widthFactor: 0.6 });
+      out.labels.push({ x: tx, y: axisY + 11, text: lbl, sizeFactor: 0.78 });
+    }
+    out.segments.push({
+      x1: massLeft + massW / 2,
+      y1: floorY,
+      x2: massLeft + massW / 2,
+      y2: axisY,
+      dash: [3, 3],
+      widthFactor: 0.5,
+      alphaFactor: 0.7,
+    });
+    out.labels.push({ x: b.maxX - 4, y: axisY - 9, text: 'x', sizeFactor: 0.82 });
+  }
+}
+
+function buildInclinedSpringPendulum(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 24 || b.height < 18) return;
+
+  const isRight = config.iSpringDir === 'right';
+  const apex: PhysPoint = isRight ? { x: b.minX, y: b.minY } : { x: b.maxX, y: b.minY };
+  const corner90: PhysPoint = isRight ? { x: b.minX, y: b.maxY } : { x: b.maxX, y: b.maxY };
+  const foot: PhysPoint = isRight ? { x: b.maxX, y: b.maxY } : { x: b.minX, y: b.maxY };
+
+  out.polygons.push({ points: [apex, corner90, foot], closed: true });
+
+  if (config.iSpringHatch) {
+    addHatchAlongSegment(out, { x: b.minX, y: b.maxY }, { x: b.maxX, y: b.maxY }, false, Math.max(8, b.width * 0.08), 7, 45);
+  }
+
+  if (config.iSpringAngle) {
+    const r = Math.max(12, Math.min(30, Math.min(b.width, b.height) * 0.28));
+    const aHyp = Math.atan2(apex.y - foot.y, apex.x - foot.x);
+    if (isRight) {
+      out.arcs.push({ cx: foot.x, cy: foot.y, r, startAngle: Math.PI, endAngle: aHyp, widthFactor: 0.65 });
+      const mid = (Math.PI + aHyp) / 2;
+      out.labels.push({ x: foot.x + Math.cos(mid) * (r + 10), y: foot.y + Math.sin(mid) * (r + 10), text: 'α', sizeFactor: 0.85 });
+    } else {
+      out.arcs.push({ cx: foot.x, cy: foot.y, r, startAngle: aHyp, endAngle: 0, widthFactor: 0.65 });
+      const mid = aHyp / 2;
+      out.labels.push({ x: foot.x + Math.cos(mid) * (r + 10), y: foot.y + Math.sin(mid) * (r + 10), text: 'α', sizeFactor: 0.85 });
+    }
+  }
+
+  // Unit vector along slope from apex -> foot
+  const sLen = Math.hypot(foot.x - apex.x, foot.y - apex.y);
+  const ux = (foot.x - apex.x) / sLen;
+  const uy = (foot.y - apex.y) / sLen;
+  // Outward normal pointing UP from slope
+  let nx = uy;
+  let ny = -ux;
+  if (ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+
+  const bw = Math.max(14, Math.min(36, sLen * 0.2));
+  const bh = bw * 0.72;
+  const anchorAtTop = config.iSpringAnchor === 'top';
+  const anchorT = anchorAtTop ? 0.08 : 0.92;
+  const massT = anchorAtTop ? 0.56 : 0.44;
+
+  const anchorBase = { x: apex.x + (foot.x - apex.x) * anchorT, y: apex.y + (foot.y - apex.y) * anchorT };
+  const wallH = bh * 1.15;
+  out.segments.push({
+    x1: anchorBase.x,
+    y1: anchorBase.y,
+    x2: anchorBase.x + nx * wallH,
+    y2: anchorBase.y + ny * wallH,
+  });
+
+  const blockBaseCenter = { x: apex.x + (foot.x - apex.x) * massT, y: apex.y + (foot.y - apex.y) * massT };
+  const p1 = { x: blockBaseCenter.x - ux * (bw / 2), y: blockBaseCenter.y - uy * (bw / 2) };
+  const p2 = { x: blockBaseCenter.x + ux * (bw / 2), y: blockBaseCenter.y + uy * (bw / 2) };
+  const p3 = { x: p2.x + nx * bh, y: p2.y + ny * bh };
+  const p4 = { x: p1.x + nx * bh, y: p1.y + ny * bh };
+  out.polygons.push({ points: [p1, p2, p3, p4], closed: true });
+
+  const springStart = { x: anchorBase.x + nx * (bh / 2), y: anchorBase.y + ny * (bh / 2) };
+  const massFaceMid = anchorAtTop
+    ? { x: (p1.x + p4.x) / 2, y: (p1.y + p4.y) / 2 }
+    : { x: (p2.x + p3.x) / 2, y: (p2.y + p3.y) / 2 };
+  addSpringZigzag(out, springStart, massFaceMid, 7, Math.max(4, bh * 0.28), 0.1);
+}
+
+// ============================================================
+// Đợt 1: Dùng chung & Cơ học Lớp 10
+// ============================================================
+
+function buildDimension(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const p1 = points[0];
+  const p2 = points[points.length - 1];
+  if (!p1 || !p2) return;
+  const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (len < 6) return;
+
+  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+  const nx = -Math.sin(ang);
+  const ny = Math.cos(ang);
+  const tickH = Math.max(7, Math.min(14, len * 0.1));
+
+  // Extension end ticks
+  out.segments.push(
+    { x1: p1.x - nx * tickH, y1: p1.y - ny * tickH, x2: p1.x + nx * tickH, y2: p1.y + ny * tickH, widthFactor: 0.7 },
+    { x1: p2.x - nx * tickH, y1: p2.y - ny * tickH, x2: p2.x + nx * tickH, y2: p2.y + ny * tickH, widthFactor: 0.7 },
+    { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, widthFactor: 0.7 }
+  );
+
+  // Arrows at both ends
+  const arrL = Math.max(6, Math.min(12, len * 0.14));
+  const arrW = arrL * 0.45;
+  pushArrowLines(out, p1, ang + Math.PI, arrL, arrW, 0.75);
+  pushArrowLines(out, p2, ang, arrL, arrW, 0.75);
+
+  const lbl = config.dimLabel.trim();
+  if (lbl) {
+    out.labels.push({
+      x: (p1.x + p2.x) / 2 - nx * 11,
+      y: (p1.y + p2.y) / 2 - ny * 11,
+      text: lbl,
+      sizeFactor: 0.9,
+    });
+  }
+}
+
+function buildMassBlock(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 12 || b.height < 12) return;
+
+  const wheelR = config.massStyle === 'cart' ? Math.max(4, Math.min(10, b.height * 0.16)) : 0;
+  const bodyBot = b.maxY - wheelR * 2;
+  const bodyH = Math.max(8, bodyBot - b.minY);
+  const bodyCy = b.minY + bodyH / 2;
+
+  out.polygons.push({
+    points: [
+      { x: b.minX, y: b.minY },
+      { x: b.maxX, y: b.minY },
+      { x: b.maxX, y: bodyBot },
+      { x: b.minX, y: bodyBot },
+    ],
+    closed: true,
+  });
+
+  if (config.massStyle === 'cart') {
+    const wLeft = b.minX + b.width * 0.22;
+    const wRight = b.maxX - b.width * 0.22;
+    const wy = bodyBot + wheelR;
+    out.circles.push(
+      { cx: wLeft, cy: wy, r: wheelR },
+      { cx: wLeft, cy: wy, r: Math.max(1.5, wheelR * 0.22), filled: true },
+      { cx: wRight, cy: wy, r: wheelR },
+      { cx: wRight, cy: wy, r: Math.max(1.5, wheelR * 0.22), filled: true }
+    );
+  }
+
+  if (config.massCenterDot) {
+    out.circles.push({ cx: b.cx, cy: bodyCy, r: Math.max(2, Math.min(3.5, Math.min(b.width, bodyH) * 0.08)), filled: true });
+  }
+
+  const lbl = config.massLabel.trim();
+  if (lbl) {
+    out.labels.push({
+      x: b.cx,
+      y: config.massCenterDot ? bodyCy - Math.max(9, bodyH * 0.22) : bodyCy,
+      text: lbl,
+      sizeFactor: 0.92,
+    });
+  }
+}
+
+function buildParabola(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 16 || b.height < 12) return;
+
+  const flip = config.parabolaFlip;
+  const pts: PhysPoint[] = [];
+  const steps = 36;
+
+  if (config.parabolaType === 'horizontal') {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = flip ? b.maxX - t * b.width : b.minX + t * b.width;
+      const y = b.minY + t * t * b.height;
+      pts.push({ x, y });
+    }
+    out.polygons.push({ points: pts, closed: false, dash: [5, 4], widthFactor: 0.9 });
+    const start = pts[0];
+    out.circles.push({ cx: start.x, cy: start.y, r: Math.max(2.5, Math.min(4.5, b.height * 0.04)), filled: true });
+    if (config.parabolaV0) {
+      const vLen = Math.max(18, b.width * 0.3);
+      const end = { x: start.x + (flip ? -vLen : vLen), y: start.y };
+      out.segments.push({ x1: start.x, y1: start.y, x2: end.x, y2: end.y });
+      pushArrowLines(out, end, flip ? Math.PI : 0, 7, 3.5);
+      out.labels.push({ x: (start.x + end.x) / 2, y: start.y - 10, text: 'v₀', sizeFactor: 0.85 });
+    }
+  } else {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const u = flip ? 1 - t : t;
+      const x = b.minX + u * b.width;
+      const y = b.maxY - 4 * t * (1 - t) * b.height;
+      pts.push({ x, y });
+    }
+    out.polygons.push({ points: pts, closed: false, dash: [5, 4], widthFactor: 0.9 });
+    const start = pts[0];
+    out.circles.push({ cx: start.x, cy: start.y, r: Math.max(2.5, Math.min(4.5, b.height * 0.04)), filled: true });
+    if (config.parabolaV0) {
+      const dx = (flip ? -1 : 1) * b.width * 0.2;
+      const dy = -b.height * 0.65;
+      const ang = Math.atan2(dy, dx);
+      const vLen = Math.max(20, Math.min(b.width, b.height) * 0.48);
+      const end = { x: start.x + Math.cos(ang) * vLen, y: start.y + Math.sin(ang) * vLen };
+      out.segments.push({ x1: start.x, y1: start.y, x2: end.x, y2: end.y });
+      pushArrowLines(out, end, ang, 7, 3.5);
+      out.labels.push({ x: end.x + (flip ? -10 : 10), y: end.y - 6, text: 'v₀', sizeFactor: 0.85 });
+    }
+  }
+}
+
+function buildLever(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 14) return;
+
+  const fxRatio = config.leverFulcrum === 'left' ? 0.28 : config.leverFulcrum === 'right' ? 0.72 : 0.5;
+  const triH = Math.max(12, Math.min(28, b.height * 0.45));
+  const triHalf = triH * 0.62;
+  const apexX = b.minX + b.width * fxRatio;
+  const baseY = b.maxY - 2;
+  const apexY = baseY - triH;
+
+  // Fulcrum triangle + ground hatch
+  out.polygons.push({
+    points: [
+      { x: apexX, y: apexY },
+      { x: apexX - triHalf, y: baseY },
+      { x: apexX + triHalf, y: baseY },
+    ],
+    closed: true,
+  });
+  const gL = { x: apexX - triHalf * 1.4, y: baseY };
+  const gR = { x: apexX + triHalf * 1.4, y: baseY };
+  out.segments.push({ x1: gL.x, y1: gL.y, x2: gR.x, y2: gR.y, widthFactor: 0.75 });
+  addHatchAlongSegment(out, gL, gR, false, 7, 5, 45);
+
+  // Lever bar rotated around fulcrum apex
+  const rad = (config.leverTilt * Math.PI) / 180;
+  const leftLen = apexX - b.minX;
+  const rightLen = b.maxX - apexX;
+  const barL = { x: apexX - Math.cos(rad) * leftLen, y: apexY - Math.sin(rad) * leftLen };
+  const barR = { x: apexX + Math.cos(rad) * rightLen, y: apexY + Math.sin(rad) * rightLen };
+  out.segments.push({ x1: barL.x, y1: barL.y, x2: barR.x, y2: barR.y, widthFactor: 1.5 });
+  out.circles.push({ cx: apexX, cy: apexY, r: Math.max(2, triH * 0.1), filled: true });
+}
+
+function buildVessel(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 18 || b.height < 20) return;
+
+  const levelRatio = config.vesselLevel === 'low' ? 0.35 : config.vesselLevel === 'high' ? 0.78 : 0.56;
+
+  if (config.vesselType === 'u_tube') {
+    const tubeW = Math.max(10, Math.min(26, b.width * 0.24));
+    const innerL = b.minX + tubeW;
+    const innerR = b.maxX - tubeW;
+    const botOuter = b.maxY;
+    const botInner = b.maxY - tubeW;
+    out.polygons.push({
+      points: [
+        { x: b.minX, y: b.minY },
+        { x: b.minX, y: botOuter },
+        { x: b.maxX, y: botOuter },
+        { x: b.maxX, y: b.minY },
+      ],
+      closed: false,
+    });
+    out.polygons.push({
+      points: [
+        { x: innerL, y: b.minY },
+        { x: innerL, y: botInner },
+        { x: innerR, y: botInner },
+        { x: innerR, y: b.minY },
+      ],
+      closed: false,
+    });
+    const yL = botInner - (botInner - b.minY) * Math.max(0.2, levelRatio - 0.12);
+    const yR = botInner - (botInner - b.minY) * Math.min(0.88, levelRatio + 0.12);
+    out.segments.push(
+      { x1: b.minX, y1: yL, x2: innerL, y2: yL, widthFactor: 0.9 },
+      { x1: innerR, y1: yR, x2: b.maxX, y2: yR, widthFactor: 0.9 }
+    );
+    if (config.vesselDepth) {
+      out.segments.push({ x1: innerL, y1: yL, x2: innerR, y2: yL, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.75 });
+      const mx = (innerL + innerR) / 2;
+      out.segments.push({ x1: mx, y1: yL, x2: mx, y2: yR, widthFactor: 0.6 });
+      out.labels.push({ x: mx, y: (yL + yR) / 2, text: 'Δh', sizeFactor: 0.75 });
+    }
+    return;
+  }
+
+  // Beaker / cylinder vessel
+  out.polygons.push({
+    points: [
+      { x: b.minX, y: b.minY },
+      { x: b.minX, y: b.maxY },
+      { x: b.maxX, y: b.maxY },
+      { x: b.maxX, y: b.minY },
+    ],
+    closed: false,
+  });
+  const liqY = b.maxY - b.height * levelRatio;
+  out.segments.push({ x1: b.minX, y1: liqY, x2: b.maxX, y2: liqY, widthFactor: 0.9 });
+  // Subtle liquid ripple dashes
+  const rows = 2;
+  for (let r = 1; r <= rows; r++) {
+    const ry = liqY + ((b.maxY - liqY) * r) / (rows + 1);
+    out.segments.push({
+      x1: b.minX + b.width * 0.14,
+      y1: ry,
+      x2: b.maxX - b.width * 0.14,
+      y2: ry,
+      dash: [6, 5],
+      widthFactor: 0.45,
+      alphaFactor: 0.45,
+    });
+  }
+  if (config.vesselDepth) {
+    const hx = b.minX + b.width * 0.78;
+    out.segments.push({ x1: hx, y1: liqY, x2: hx, y2: b.maxY, widthFactor: 0.6 });
+    pushArrowLines(out, { x: hx, y: liqY }, -Math.PI / 2, 5, 2.5, 0.6);
+    pushArrowLines(out, { x: hx, y: b.maxY }, Math.PI / 2, 5, 2.5, 0.6);
+    out.labels.push({ x: hx - 9, y: (liqY + b.maxY) / 2, text: 'h', sizeFactor: 0.85 });
+  }
+}
+
+// ============================================================
+// Đợt 2: Điện trường, Sóng & Quang Lớp 11
+// ============================================================
+
+function buildCharge(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 12 || b.height < 12) return;
+
+  const size = Math.min(b.width, b.height);
+  const r = config.chargeRays ? size * 0.22 : size * 0.42;
+  const cx = b.cx;
+  const cy = b.cy;
+
+  out.circles.push({ cx, cy, r });
+  const signHalf = r * 0.52;
+  out.segments.push({ x1: cx - signHalf, y1: cy, x2: cx + signHalf, y2: cy, widthFactor: 1.0 });
+  if (config.chargeSign === 'pos') {
+    out.segments.push({ x1: cx, y1: cy - signHalf, x2: cx, y2: cy + signHalf, widthFactor: 1.0 });
+  }
+
+  if (config.chargeRays) {
+    const rayEndR = size * 0.48;
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const pStart = { x: cx + Math.cos(ang) * (r + 2), y: cy + Math.sin(ang) * (r + 2) };
+      const pEnd = { x: cx + Math.cos(ang) * rayEndR, y: cy + Math.sin(ang) * rayEndR };
+      out.segments.push({ x1: pStart.x, y1: pStart.y, x2: pEnd.x, y2: pEnd.y, widthFactor: 0.58 });
+      const mid = { x: (pStart.x + pEnd.x) / 2, y: (pStart.y + pEnd.y) / 2 };
+      pushArrowLines(
+        out,
+        mid,
+        config.chargeSign === 'pos' ? ang : ang + Math.PI,
+        Math.max(4.5, size * 0.08),
+        Math.max(2.2, size * 0.04),
+        0.58
+      );
+    }
+  }
+}
+
+function buildParallelPlates(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 18 || b.height < 18) return;
+
+  const isVert = config.platesOrient === 'vertical';
+  const flip = config.platesFlip;
+  const fieldCount = 4;
+
+  if (isVert) {
+    const xPos = flip ? b.maxX - 4 : b.minX + 4;
+    const xNeg = flip ? b.minX + 4 : b.maxX - 4;
+    out.segments.push(
+      { x1: xPos, y1: b.minY, x2: xPos, y2: b.maxY, widthFactor: 1.6 },
+      { x1: xNeg, y1: b.minY, x2: xNeg, y2: b.maxY, widthFactor: 1.6 }
+    );
+    out.labels.push(
+      { x: xPos + (flip ? 10 : -10), y: b.minY + 10, text: '+', sizeFactor: 0.9 },
+      { x: xNeg + (flip ? -10 : 10), y: b.minY + 10, text: '-', sizeFactor: 0.9 }
+    );
+    if (config.platesField) {
+      for (let i = 1; i <= fieldCount; i++) {
+        const y = b.minY + (b.height * i) / (fieldCount + 1);
+        out.segments.push({ x1: xPos, y1: y, x2: xNeg, y2: y, widthFactor: 0.55 });
+        const mx = (xPos + xNeg) / 2;
+        pushArrowLines(out, { x: mx, y }, flip ? Math.PI : 0, 6, 3, 0.55);
+      }
+      out.labels.push({ x: b.cx, y: b.minY - 9, text: 'E', sizeFactor: 0.85 });
+    }
+  } else {
+    const yPos = flip ? b.maxY - 4 : b.minY + 4;
+    const yNeg = flip ? b.minY + 4 : b.maxY - 4;
+    out.segments.push(
+      { x1: b.minX, y1: yPos, x2: b.maxX, y2: yPos, widthFactor: 1.6 },
+      { x1: b.minX, y1: yNeg, x2: b.maxX, y2: yNeg, widthFactor: 1.6 }
+    );
+    out.labels.push(
+      { x: b.minX - 10, y: yPos, text: '+', sizeFactor: 0.9 },
+      { x: b.minX - 10, y: yNeg, text: '-', sizeFactor: 0.9 }
+    );
+    if (config.platesField) {
+      for (let i = 1; i <= fieldCount; i++) {
+        const x = b.minX + (b.width * i) / (fieldCount + 1);
+        out.segments.push({ x1: x, y1: yPos, x2: x, y2: yNeg, widthFactor: 0.55 });
+        const my = (yPos + yNeg) / 2;
+        pushArrowLines(out, { x, y: my }, flip ? -Math.PI / 2 : Math.PI / 2, 6, 3, 0.55);
+      }
+      out.labels.push({ x: b.maxX + 10, y: b.cy, text: 'E', sizeFactor: 0.85 });
+    }
+  }
+}
+
+function buildLongitudinalWave(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 12) return;
+
+  const zones = Math.min(6, Math.max(2, Math.round(config.longWaveZones || 3)));
+  const count = zones * 12;
+  const maxDisp = (b.width / count) * 0.68;
+
+  for (let i = 0; i <= count; i++) {
+    const u = i / count;
+    const baseX = b.minX + u * b.width;
+    const disp = Math.sin(u * zones * Math.PI * 2) * maxDisp;
+    const x = Math.max(b.minX, Math.min(b.maxX, baseX + disp));
+    out.segments.push({ x1: x, y1: b.minY + 2, x2: x, y2: b.maxY - 2, widthFactor: 0.65 });
+  }
+}
+
+function buildInterference2Src(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 24 || b.height < 20) return;
+
+  const rings = Math.min(7, Math.max(3, Math.round(config.interfRings || 4)));
+  const s1 = { x: b.minX + b.width * 0.34, y: b.cy };
+  const s2 = { x: b.minX + b.width * 0.66, y: b.cy };
+  const maxR = Math.min(b.height * 0.48, b.width * 0.33);
+
+  out.circles.push(
+    { cx: s1.x, cy: s1.y, r: Math.max(2.5, maxR * 0.06), filled: true },
+    { cx: s2.x, cy: s2.y, r: Math.max(2.5, maxR * 0.06), filled: true }
+  );
+
+  for (let k = 1; k <= rings; k++) {
+    const r = (k / rings) * maxR;
+    const isTrough = k % 2 === 0;
+    const dash = isTrough ? [4, 4] : undefined;
+    const wf = isTrough ? 0.55 : 0.85;
+    const af = isTrough ? 0.68 : 0.9;
+    out.arcs.push(
+      { cx: s1.x, cy: s1.y, r, startAngle: 0, endAngle: Math.PI * 2, dash, widthFactor: wf, alphaFactor: af },
+      { cx: s2.x, cy: s2.y, r, startAngle: 0, endAngle: Math.PI * 2, dash, widthFactor: wf, alphaFactor: af }
+    );
+  }
+
+  if (config.interfLabels) {
+    out.labels.push(
+      { x: s1.x - 9, y: s1.y + 10, text: 'S₁', sizeFactor: 0.78 },
+      { x: s2.x + 9, y: s2.y + 10, text: 'S₂', sizeFactor: 0.78 }
+    );
+  }
+}
+
+function buildYoungSlits(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 24 || b.height < 20) return;
+
+  const slitX = b.minX + b.width * 0.22;
+  const screenX = b.maxX - b.width * 0.12;
+  const gapY = Math.max(10, b.height * 0.22);
+  const slitGap = Math.max(4, b.height * 0.06);
+  const s1y = b.cy - gapY;
+  const s2y = b.cy + gapY;
+
+  // Barrier with 2 slits S1, S2
+  out.segments.push(
+    { x1: slitX, y1: b.minY, x2: slitX, y2: s1y - slitGap, widthFactor: 1.4 },
+    { x1: slitX, y1: s1y + slitGap, x2: slitX, y2: s2y - slitGap, widthFactor: 1.4 },
+    { x1: slitX, y1: s2y + slitGap, x2: slitX, y2: b.maxY, widthFactor: 1.4 }
+  );
+  // Screen E
+  out.segments.push({ x1: screenX, y1: b.minY, x2: screenX, y2: b.maxY, widthFactor: 1.4 });
+
+  if (config.youngAxis) {
+    out.segments.push({
+      x1: b.minX,
+      y1: b.cy,
+      x2: screenX,
+      y2: b.cy,
+      dash: [5, 4],
+      widthFactor: 0.5,
+      alphaFactor: 0.75,
+    });
+  }
+  if (config.youngLabels) {
+    out.labels.push(
+      { x: slitX - 11, y: s1y, text: 'S₁', sizeFactor: 0.78 },
+      { x: slitX - 11, y: s2y, text: 'S₂', sizeFactor: 0.78 },
+      { x: screenX + 9, y: b.minY + 8, text: 'E', sizeFactor: 0.85 },
+      { x: screenX + 9, y: b.cy, text: 'O', sizeFactor: 0.8 }
+    );
+    // Distance D arrow along bottom
+    const dy = b.maxY + 2;
+    out.segments.push({ x1: slitX, y1: dy, x2: screenX, y2: dy, widthFactor: 0.5 });
+    pushArrowLines(out, { x: slitX, y: dy }, Math.PI, 5, 2.5, 0.5);
+    pushArrowLines(out, { x: screenX, y: dy }, 0, 5, 2.5, 0.5);
+    out.labels.push({ x: (slitX + screenX) / 2, y: dy - 8, text: 'D', sizeFactor: 0.8 });
+  }
+}
+
+// ============================================================
+// Đợt 3: Nhiệt khí, Từ trường, Đồ thị & Hạt nhân Lớp 12
+// ============================================================
+
+function buildPiston(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 24 || b.height < 20) return;
+
+  const isVert = config.pistonOrient === 'vertical';
+  const ratio = config.pistonPos === 'low' ? 0.3 : config.pistonPos === 'high' ? 0.7 : 0.5;
+  const gasDots = [
+    [0.18, 0.28], [0.42, 0.72], [0.68, 0.34], [0.82, 0.68], [0.3, 0.52], [0.58, 0.58], [0.75, 0.2],
+  ];
+
+  if (isVert) {
+    const cylL = b.minX + b.width * 0.18;
+    const cylR = b.maxX - b.width * 0.18;
+    const cylW = cylR - cylL;
+    const cylTop = b.minY + b.height * 0.16;
+    const cylBot = b.maxY;
+    const pThick = Math.max(7, Math.min(14, b.height * 0.1));
+    const pBot = cylBot - (cylBot - cylTop) * ratio;
+    const pTop = pBot - pThick;
+
+    out.polygons.push({
+      points: [
+        { x: cylL, y: cylTop },
+        { x: cylL, y: cylBot },
+        { x: cylR, y: cylBot },
+        { x: cylR, y: cylTop },
+      ],
+      closed: false,
+    });
+    out.polygons.push({
+      points: [
+        { x: cylL, y: pTop },
+        { x: cylR, y: pTop },
+        { x: cylR, y: pBot },
+        { x: cylL, y: pBot },
+      ],
+      closed: true,
+    });
+    // Rod + handle
+    out.segments.push(
+      { x1: b.cx, y1: pTop, x2: b.cx, y2: b.minY, widthFactor: 1.0 },
+      { x1: b.cx - cylW * 0.22, y1: b.minY, x2: b.cx + cylW * 0.22, y2: b.minY, widthFactor: 1.2 }
+    );
+    if (config.pistonGas) {
+      const dr = Math.max(1.6, Math.min(2.6, Math.min(cylW, cylBot - pBot) * 0.05));
+      for (const [fx, fy] of gasDots) {
+        out.circles.push({ cx: cylL + fx * cylW, cy: pBot + fy * (cylBot - pBot), r: dr, filled: true });
+      }
+    }
+    return;
+  }
+
+  // Horizontal cylinder
+  const cylT = b.minY + b.height * 0.16;
+  const cylB = b.maxY - b.height * 0.16;
+  const cylH = cylB - cylT;
+  const cylL = b.minX;
+  const cylR = b.maxX - b.width * 0.16;
+  const pThick = Math.max(7, Math.min(14, b.width * 0.08));
+  const pLeft = cylL + (cylR - cylL) * ratio;
+  const pRight = pLeft + pThick;
+
+  out.polygons.push({
+    points: [
+      { x: cylR, y: cylT },
+      { x: cylL, y: cylT },
+      { x: cylL, y: cylB },
+      { x: cylR, y: cylB },
+    ],
+    closed: false,
+  });
+  out.polygons.push({
+    points: [
+      { x: pLeft, y: cylT },
+      { x: pRight, y: cylT },
+      { x: pRight, y: cylB },
+      { x: pLeft, y: cylB },
+    ],
+    closed: true,
+  });
+  out.segments.push(
+    { x1: pRight, y1: b.cy, x2: b.maxX, y2: b.cy, widthFactor: 1.0 },
+    { x1: b.maxX, y1: b.cy - cylH * 0.24, x2: b.maxX, y2: b.cy + cylH * 0.24, widthFactor: 1.2 }
+  );
+  if (config.pistonGas) {
+    const dr = Math.max(1.6, Math.min(2.6, Math.min(pLeft - cylL, cylH) * 0.05));
+    for (const [fx, fy] of gasDots) {
+      out.circles.push({ cx: cylL + fx * (pLeft - cylL), cy: cylT + fy * cylH, r: dr, filled: true });
+    }
+  }
+}
+
+function buildMagnet(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 14) return;
+
+  const leftLbl = config.magnetFlip ? 'S' : 'N';
+  const rightLbl = config.magnetFlip ? 'N' : 'S';
+
+  if (config.magnetType === 'horseshoe') {
+    const armW = Math.max(10, b.width * 0.26);
+    const barT = Math.max(10, b.height * 0.26);
+    const outerPts: PhysPoint[] = [
+      { x: b.minX, y: b.maxY },
+      { x: b.minX, y: b.minY },
+      { x: b.maxX, y: b.minY },
+      { x: b.maxX, y: b.maxY },
+      { x: b.maxX - armW, y: b.maxY },
+      { x: b.maxX - armW, y: b.minY + barT },
+      { x: b.minX + armW, y: b.minY + barT },
+      { x: b.minX + armW, y: b.maxY },
+    ];
+    out.polygons.push({ points: outerPts, closed: true });
+    out.segments.push({ x1: b.cx, y1: b.minY, x2: b.cx, y2: b.minY + barT, widthFactor: 0.7 });
+    out.labels.push(
+      { x: b.minX + armW / 2, y: b.maxY - 12, text: leftLbl, sizeFactor: 0.88 },
+      { x: b.maxX - armW / 2, y: b.maxY - 12, text: rightLbl, sizeFactor: 0.88 }
+    );
+    if (config.magnetField) {
+      for (let i = 1; i <= 3; i++) {
+        const y = b.minY + barT + ((b.maxY - (b.minY + barT)) * i) / 4;
+        out.segments.push({ x1: b.minX + armW, y1: y, x2: b.maxX - armW, y2: y, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.75 });
+        pushArrowLines(out, { x: b.cx, y }, config.magnetFlip ? Math.PI : 0, 5, 2.5, 0.55);
+      }
+    }
+    return;
+  }
+
+  // Bar magnet
+  const h = config.magnetField ? Math.min(b.height * 0.42, 34) : b.height * 0.72;
+  const top = b.cy - h / 2;
+  const bot = b.cy + h / 2;
+  out.polygons.push({
+    points: [
+      { x: b.minX, y: top },
+      { x: b.maxX, y: top },
+      { x: b.maxX, y: bot },
+      { x: b.minX, y: bot },
+    ],
+    closed: true,
+  });
+  out.segments.push({ x1: b.cx, y1: top, x2: b.cx, y2: bot, widthFactor: 0.8 });
+  out.labels.push(
+    { x: b.minX + b.width * 0.25, y: b.cy, text: leftLbl, sizeFactor: 0.92 },
+    { x: b.minX + b.width * 0.75, y: b.cy, text: rightLbl, sizeFactor: 0.92 }
+  );
+
+  if (config.magnetField) {
+    for (const sgn of [-1, 1]) {
+      const rx = b.width * 0.54;
+      const ry = Math.max(h * 0.9, b.height * 0.46);
+      out.arcs.push({
+        cx: b.cx,
+        cy: b.cy + sgn * 2,
+        r: Math.min(rx, ry),
+        startAngle: sgn > 0 ? 0.15 : Math.PI + 0.15,
+        endAngle: sgn > 0 ? Math.PI - 0.15 : Math.PI * 2 - 0.15,
+        dash: [4, 4],
+        widthFactor: 0.5,
+        alphaFactor: 0.7,
+      });
+    }
+  }
+}
+
+function buildCoil3D(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 20 || b.height < 16) return;
+
+  if (config.coilType === 'loop') {
+    const r = Math.min(b.width, b.height) * 0.36;
+    const rx = r * 0.6;
+    const ptsFront: PhysPoint[] = [];
+    const ptsBack: PhysPoint[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = (i / 20) * Math.PI;
+      ptsFront.push({ x: b.cx + Math.cos(t - Math.PI / 2) * rx, y: b.cy + Math.sin(t - Math.PI / 2) * r });
+      ptsBack.push({ x: b.cx - Math.cos(t - Math.PI / 2) * rx, y: b.cy + Math.sin(t - Math.PI / 2) * r });
+    }
+    out.polygons.push({ points: ptsFront, closed: false });
+    out.polygons.push({ points: ptsBack, closed: false, dash: [4, 3], widthFactor: 0.7, alphaFactor: 0.75 });
+    if (config.coilCurrent) {
+      pushArrowLines(out, { x: b.cx + rx, y: b.cy }, -Math.PI / 2, 6, 3, 0.85);
+      out.labels.push({ x: b.cx + rx + 10, y: b.cy, text: 'I', sizeFactor: 0.85 });
+    }
+    if (config.coilField) {
+      out.segments.push({ x1: b.minX, y1: b.cy, x2: b.maxX, y2: b.cy, widthFactor: 0.55 });
+      pushArrowLines(out, { x: b.maxX, y: b.cy }, 0, 6, 3, 0.55);
+      out.labels.push({ x: b.maxX - 4, y: b.cy - 9, text: 'B', sizeFactor: 0.85 });
+    }
+    return;
+  }
+
+  // Solenoid 3D
+  const loops = 5;
+  const rx = Math.max(6, Math.min(16, b.width * 0.08));
+  const ry = Math.max(10, b.height * 0.34);
+  const startX = b.minX + b.width * 0.14;
+  const endX = b.maxX - b.width * 0.14;
+  const stepX = (endX - startX) / loops;
+
+  for (let i = 0; i < loops; i++) {
+    const cx = startX + (i + 0.5) * stepX;
+    const front: PhysPoint[] = [];
+    const back: PhysPoint[] = [];
+    for (let s = 0; s <= 12; s++) {
+      const a = -Math.PI / 2 + (s / 12) * Math.PI;
+      front.push({ x: cx + Math.cos(a) * rx, y: b.cy + Math.sin(a) * ry });
+      back.push({ x: cx - Math.cos(a) * rx, y: b.cy + Math.sin(a) * ry });
+    }
+    out.polygons.push({ points: front, closed: false });
+    out.polygons.push({ points: back, closed: false, dash: [3, 3], widthFactor: 0.6, alphaFactor: 0.65 });
+  }
+  out.segments.push(
+    { x1: b.minX, y1: b.cy + ry, x2: startX + stepX * 0.5, y2: b.cy + ry },
+    { x1: endX - stepX * 0.5, y1: b.cy + ry, x2: b.maxX, y2: b.cy + ry }
+  );
+  if (config.coilField) {
+    out.segments.push({ x1: b.minX, y1: b.cy, x2: b.maxX, y2: b.cy, dash: [5, 3], widthFactor: 0.55, alphaFactor: 0.8 });
+    pushArrowLines(out, { x: b.maxX, y: b.cy }, 0, 6, 3, 0.6);
+    out.labels.push({ x: b.maxX - 4, y: b.cy - 9, text: 'B', sizeFactor: 0.82 });
+  }
+  if (config.coilCurrent) {
+    pushArrowLines(out, { x: b.minX + b.width * 0.08, y: b.cy + ry }, 0, 6, 3, 0.8);
+    out.labels.push({ x: b.minX + b.width * 0.08, y: b.cy + ry + 10, text: 'I', sizeFactor: 0.8 });
+  }
+}
+
+function buildCurvePreset(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 18 || b.height < 14) return;
+
+  const pts: PhysPoint[] = [];
+  const steps = 40;
+
+  if (config.curveType === 'hyperbola') {
+    for (let i = 0; i <= steps; i++) {
+      const t = 0.14 + (i / steps) * 0.82;
+      const x = b.minX + t * b.width;
+      const normY = 0.13 / t;
+      pts.push({ x, y: b.maxY - Math.min(1, normY) * b.height });
+    }
+    out.polygons.push({ points: pts, closed: false });
+    if (config.curveAsymptotes) {
+      out.segments.push(
+        { x1: b.minX, y1: b.minY, x2: b.minX, y2: b.maxY, dash: [4, 4], widthFactor: 0.45, alphaFactor: 0.6 },
+        { x1: b.minX, y1: b.maxY, x2: b.maxX, y2: b.maxY, dash: [4, 4], widthFactor: 0.45, alphaFactor: 0.6 }
+      );
+    }
+  } else if (config.curveType === 'exp_decay') {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      pts.push({ x: b.minX + t * b.width, y: b.maxY - Math.exp(-3.2 * t) * b.height * 0.94 });
+    }
+    out.polygons.push({ points: pts, closed: false });
+    if (config.curveAsymptotes) {
+      const tHalf = Math.LN2 / 3.2;
+      const hx = b.minX + tHalf * b.width;
+      const hy = b.maxY - 0.5 * b.height * 0.94;
+      out.segments.push(
+        { x1: b.minX, y1: hy, x2: hx, y2: hy, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.7 },
+        { x1: hx, y1: hy, x2: hx, y2: b.maxY, dash: [4, 3], widthFactor: 0.5, alphaFactor: 0.7 }
+      );
+      out.labels.push(
+        { x: hx, y: b.maxY + 9, text: 'T', sizeFactor: 0.8 },
+        { x: b.minX - 14, y: hy, text: 'N₀/2', sizeFactor: 0.72 }
+      );
+    }
+  } else {
+    // Resonance curve
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const u = (t - 0.5) * 4.5;
+      const yNorm = 1 / (1 + u * u * 1.4);
+      pts.push({ x: b.minX + t * b.width, y: b.maxY - yNorm * b.height * 0.92 });
+    }
+    out.polygons.push({ points: pts, closed: false });
+    if (config.curveAsymptotes) {
+      out.segments.push({
+        x1: b.cx,
+        y1: b.minY + b.height * 0.08,
+        x2: b.cx,
+        y2: b.maxY,
+        dash: [4, 3],
+        widthFactor: 0.5,
+        alphaFactor: 0.75,
+      });
+      out.labels.push({ x: b.cx, y: b.maxY + 9, text: 'f₀', sizeFactor: 0.8 });
+    }
+  }
+}
+
+function buildRadiation(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 26 || b.height < 22) return;
+
+  const boxW = Math.max(14, b.width * 0.2);
+  const boxH = Math.max(16, b.height * 0.36);
+  const srcX = b.minX + boxW;
+  const cy = b.cy;
+
+  // Lead source box (open on right)
+  out.polygons.push({
+    points: [
+      { x: srcX, y: cy - boxH / 2 },
+      { x: b.minX, y: cy - boxH / 2 },
+      { x: b.minX, y: cy + boxH / 2 },
+      { x: srcX, y: cy + boxH / 2 },
+    ],
+    closed: false,
+    widthFactor: 1.4,
+  });
+
+  if (config.radFieldBox) {
+    const fL = srcX + b.width * 0.1;
+    const fR = b.maxX - b.width * 0.12;
+    out.segments.push(
+      { x1: fL, y1: b.minY + 4, x2: fR, y2: b.minY + 4, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.6 },
+      { x1: fR, y1: b.minY + 4, x2: fR, y2: b.maxY - 4, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.6 },
+      { x1: fR, y1: b.maxY - 4, x2: fL, y2: b.maxY - 4, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.6 },
+      { x1: fL, y1: b.maxY - 4, x2: fL, y2: b.minY + 4, dash: [4, 4], widthFactor: 0.5, alphaFactor: 0.6 }
+    );
+  }
+
+  // Gamma ray (straight)
+  out.segments.push({ x1: srcX, y1: cy, x2: b.maxX - 4, y2: cy });
+  pushArrowLines(out, { x: b.maxX - 4, y: cy }, 0, 6, 3);
+
+  // Alpha ray (slight upward curve)
+  const alphaPts: PhysPoint[] = [];
+  const betaPts: PhysPoint[] = [];
+  const spanW = b.maxX - srcX - 6;
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    alphaPts.push({ x: srcX + t * spanW, y: cy - Math.pow(t, 2) * b.height * 0.28 });
+    betaPts.push({ x: srcX + t * spanW * 0.88, y: cy + Math.pow(t, 1.8) * b.height * 0.45 });
+  }
+  out.polygons.push({ points: alphaPts, closed: false });
+  out.polygons.push({ points: betaPts, closed: false });
+  const aEnd = alphaPts[alphaPts.length - 1];
+  const aPrev = alphaPts[alphaPts.length - 2];
+  pushArrowLines(out, aEnd, Math.atan2(aEnd.y - aPrev.y, aEnd.x - aPrev.x), 6, 3);
+  const bEnd = betaPts[betaPts.length - 1];
+  const bPrev = betaPts[betaPts.length - 2];
+  pushArrowLines(out, bEnd, Math.atan2(bEnd.y - bPrev.y, bEnd.x - bPrev.x), 6, 3);
+
+  if (config.radLabels) {
+    out.labels.push(
+      { x: aEnd.x + 8, y: aEnd.y, text: 'α', sizeFactor: 0.88 },
+      { x: b.maxX + 4, y: cy, text: 'γ', sizeFactor: 0.88 },
+      { x: bEnd.x + 9, y: bEnd.y, text: 'β⁻', sizeFactor: 0.88 }
+    );
+  }
+}
+
 // ============================================================
 // Main Entrypoint
 // ============================================================
@@ -1745,6 +3090,63 @@ export function getPhysicsRenderPrimitives(
       break;
     case 'standing_wave':
       buildStandingWave(out, config, points);
+      break;
+    case 'simple_pendulum':
+      buildSimplePendulum(out, config, points);
+      break;
+    case 'vertical_spring_pendulum':
+      buildVerticalSpringPendulum(out, config, points);
+      break;
+    case 'horizontal_spring_pendulum':
+      buildHorizontalSpringPendulum(out, config, points);
+      break;
+    case 'inclined_spring_pendulum':
+      buildInclinedSpringPendulum(out, config, points);
+      break;
+    case 'dimension':
+      buildDimension(out, config, points);
+      break;
+    case 'mass_block':
+      buildMassBlock(out, config, points);
+      break;
+    case 'parabola':
+      buildParabola(out, config, points);
+      break;
+    case 'lever':
+      buildLever(out, config, points);
+      break;
+    case 'vessel':
+      buildVessel(out, config, points);
+      break;
+    case 'charge':
+      buildCharge(out, config, points);
+      break;
+    case 'parallel_plates':
+      buildParallelPlates(out, config, points);
+      break;
+    case 'longitudinal_wave':
+      buildLongitudinalWave(out, config, points);
+      break;
+    case 'interference_2src':
+      buildInterference2Src(out, config, points);
+      break;
+    case 'young_slits':
+      buildYoungSlits(out, config, points);
+      break;
+    case 'piston':
+      buildPiston(out, config, points);
+      break;
+    case 'magnet':
+      buildMagnet(out, config, points);
+      break;
+    case 'coil_3d':
+      buildCoil3D(out, config, points);
+      break;
+    case 'curve_preset':
+      buildCurvePreset(out, config, points);
+      break;
+    case 'radiation':
+      buildRadiation(out, config, points);
       break;
   }
   return out;
@@ -1863,6 +3265,7 @@ function toPdfSafeAscii(text: string): string {
   return text
     .replace(/α/g, 'a')
     .replace(/β/g, 'b')
+    .replace(/γ/g, 'gamma')
     .replace(/θ/g, 'theta')
     .replace(/φ/g, 'phi')
     .replace(/ω/g, 'w')

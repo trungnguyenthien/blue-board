@@ -50,6 +50,7 @@ export const PdfPanel: React.FC = () => {
     strokeWidth,
     shapeRecognition,
     activeShape3D,
+    activeShape3DView,
     waveType,
     waveCycles,
     activeAxisConfig,
@@ -307,6 +308,7 @@ export const PdfPanel: React.FC = () => {
         drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(pixelPts), {
           color: s.color,
           width: baseWidth,
+          view: s.shape3DView,
           alpha: baseAlpha,
           fillColor: s.fillColor,
           isHoveredBlinking,
@@ -710,6 +712,7 @@ export const PdfPanel: React.FC = () => {
         width: strokeWidth,
         isHighlighter: false,
         shape3D: activeShape3D,
+        shape3DView: activeShape3DView,
       };
       currentStrokeRef.current = newStroke;
       setAnnotations((prev) => ({
@@ -1088,7 +1091,8 @@ export const PdfPanel: React.FC = () => {
             bounds.minX,
             bounds.minY,
             bounds.width,
-            bounds.height
+            bounds.height,
+            s.shape3DView
           );
           if (s.fillColor && geo.outline.length >= 3) {
             const svgPath =

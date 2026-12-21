@@ -41,6 +41,7 @@ export const NotePanel: React.FC = () => {
     strokeWidth,
     shapeRecognition,
     activeShape3D,
+    activeShape3DView,
     waveType,
     waveCycles,
     activeAxisConfig,
@@ -257,6 +258,7 @@ export const NotePanel: React.FC = () => {
         drawShape3DOnCanvas(ctx, s.shape3D, getStrokeBounds(s.points), {
           color: s.color,
           width: baseWidth,
+          view: s.shape3DView,
           alpha: baseAlpha,
           fillColor: s.fillColor,
           isHoveredBlinking,
@@ -636,6 +638,7 @@ export const NotePanel: React.FC = () => {
         width: strokeWidth,
         isHighlighter: false,
         shape3D: activeShape3D,
+        shape3DView: activeShape3DView,
       };
       currentStrokeRef.current = newStroke;
       setStrokes((prev) => [...prev, newStroke]);

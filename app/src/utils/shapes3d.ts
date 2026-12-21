@@ -1,3 +1,20 @@
+export type Shape3DView =
+  | 'default'
+  | 'flip_x'
+  | 'flip_y'
+  | 'flip_xy'
+  | 'high_angle'
+  | 'low_angle';
+
+export const SHAPE_3D_VIEWS: { id: Shape3DView; label: string; desc: string }[] = [
+  { id: 'default', label: 'Chuẩn SGK', desc: 'Góc nhìn mặc định sách giáo khoa' },
+  { id: 'flip_x', label: 'Nhìn phải', desc: 'Lật ngang sang phía đối diện' },
+  { id: 'flip_y', label: 'Dưới trái', desc: 'Nhìn từ phía dưới lên (trái)' },
+  { id: 'flip_xy', label: 'Dưới phải', desc: 'Nhìn từ phía dưới lên (phải)' },
+  { id: 'high_angle', label: 'Nhìn cao', desc: 'Nhìn từ trên cao xuống, rõ mặt trên/đáy' },
+  { id: 'low_angle', label: 'Góc thấp', desc: 'Nhìn ngang tầm mắt, nổi bật chiều cao' },
+];
+
 export type Shape3DType =
   | 'cuboid'
   | 'cube'
@@ -167,12 +184,348 @@ export function getStrokeBounds(points: Point2D[]): {
   };
 }
 
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+function convexHull2D(pts: Point2D[]): Point2D[] {
+  const all = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: Point2D, a: Point2D, b: Point2D) =>
+    (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: Point2D[] = [];
+  for (const p of all) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: Point2D[] = [];
+  for (let i = all.length - 1; i >= 0; i--) {
+    const p = all[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper];
+}
+
+function projectPolyhedron3D(
+  verts: Vec3[],
+  faces: number[][],
+  yawDeg: number,
+  pitchDeg: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): Shape3DGeometry {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+
+  const rotated: Vec3[] = verts.map((v) => {
+    const x1 = v.x * cy + v.z * sy;
+    const z1 = -v.x * sy + v.z * cy;
+    const y2 = v.y * cp - z1 * sp;
+    const z2 = v.y * sp + z1 * cp;
+    return { x: x1, y: y2, z: z2 };
+  });
+
+  // Ensure outward normals using centroid dot product
+  const centroid: Vec3 = { x: 0, y: 0, z: 0 };
+  for (const v of rotated) {
+    centroid.x += v.x;
+    centroid.y += v.y;
+    centroid.z += v.z;
+  }
+  centroid.x /= rotated.length;
+  centroid.y /= rotated.length;
+  centroid.z /= rotated.length;
+
+  const faceVisible: boolean[] = faces.map((face) => {
+    const a = rotated[face[0]];
+    const b = rotated[face[1]];
+    const c = rotated[face[2]];
+    const ux = b.x - a.x;
+    const uy = b.y - a.y;
+    const uz = b.z - a.z;
+    const vx = c.x - a.x;
+    const vy = c.y - a.y;
+    const vz = c.z - a.z;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    // Flip normal if pointing toward centroid
+    const fcX = a.x - centroid.x;
+    const fcY = a.y - centroid.y;
+    const fcZ = a.z - centroid.z;
+    if (nx * fcX + ny * fcY + nz * fcZ < 0) {
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    }
+    return nz > 1e-4;
+  });
+
+  // Project to screen (y-down) and fit neatly inside (x, y, w, h)
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const raw2D: Point2D[] = rotated.map((v) => {
+    const sx = v.x;
+    const syScreen = -v.y;
+    if (sx < minX) minX = sx;
+    if (sx > maxX) maxX = sx;
+    if (syScreen < minY) minY = syScreen;
+    if (syScreen > maxY) maxY = syScreen;
+    return { x: sx, y: syScreen };
+  });
+
+  const rw = Math.max(1e-4, maxX - minX);
+  const rh = Math.max(1e-4, maxY - minY);
+  const scale = Math.min(w / rw, h / rh);
+  const offX = x + (w - rw * scale) / 2;
+  const offY = y + (h - rh * scale) / 2;
+  const pts2D = raw2D.map((p) => ({
+    x: offX + (p.x - minX) * scale,
+    y: offY + (p.y - minY) * scale,
+  }));
+
+  // Collect edges and determine visibility
+  const edgeMap = new Map<string, { i: number; j: number; visible: boolean }>();
+  faces.forEach((face, fIdx) => {
+    const vis = faceVisible[fIdx];
+    for (let k = 0; k < face.length; k++) {
+      const a = face[k];
+      const b = face[(k + 1) % face.length];
+      const i = Math.min(a, b);
+      const j = Math.max(a, b);
+      const key = `${i}-${j}`;
+      const existing = edgeMap.get(key);
+      if (existing) {
+        existing.visible = existing.visible || vis;
+      } else {
+        edgeMap.set(key, { i, j, visible: vis });
+      }
+    }
+  });
+
+  const paths: Shape3DPath[] = [];
+  for (const e of edgeMap.values()) {
+    paths.push({
+      points: [pts2D[e.i], pts2D[e.j]],
+      dashed: !e.visible,
+    });
+  }
+
+  return { outline: convexHull2D(pts2D), paths };
+}
+
+function getPolyhedronDefinition(type: Shape3DType): { verts: Vec3[]; faces: number[][] } | null {
+  switch (type) {
+    case 'cuboid':
+    case 'cuboid_iso': {
+      const sx = type === 'cuboid_iso' ? 1.25 : 1.15;
+      const sy = type === 'cuboid_iso' ? 0.65 : 0.8;
+      const sz = type === 'cuboid_iso' ? 0.8 : 0.7;
+      return {
+        verts: [
+          { x: -sx, y: -sy, z: sz },
+          { x: sx, y: -sy, z: sz },
+          { x: sx, y: sy, z: sz },
+          { x: -sx, y: sy, z: sz },
+          { x: -sx, y: -sy, z: -sz },
+          { x: sx, y: -sy, z: -sz },
+          { x: sx, y: sy, z: -sz },
+          { x: -sx, y: sy, z: -sz },
+        ],
+        faces: [
+          [0, 1, 2, 3],
+          [5, 4, 7, 6],
+          [4, 0, 3, 7],
+          [1, 5, 6, 2],
+          [3, 2, 6, 7],
+          [4, 5, 1, 0],
+        ],
+      };
+    }
+    case 'cube': {
+      const s = 0.85;
+      return {
+        verts: [
+          { x: -s, y: -s, z: s },
+          { x: s, y: -s, z: s },
+          { x: s, y: s, z: s },
+          { x: -s, y: s, z: s },
+          { x: -s, y: -s, z: -s },
+          { x: s, y: -s, z: -s },
+          { x: s, y: s, z: -s },
+          { x: -s, y: s, z: -s },
+        ],
+        faces: [
+          [0, 1, 2, 3],
+          [5, 4, 7, 6],
+          [4, 0, 3, 7],
+          [1, 5, 6, 2],
+          [3, 2, 6, 7],
+          [4, 5, 1, 0],
+        ],
+      };
+    }
+    case 'tetrahedron':
+      return {
+        verts: [
+          { x: 0, y: 1.05, z: 0 },
+          { x: -0.95, y: -0.65, z: 0.65 },
+          { x: 0.95, y: -0.65, z: 0.45 },
+          { x: 0.05, y: -0.65, z: -0.95 },
+        ],
+        faces: [
+          [0, 1, 2],
+          [0, 2, 3],
+          [0, 3, 1],
+          [1, 3, 2],
+        ],
+      };
+    case 'pyramid':
+      return {
+        verts: [
+          { x: 0, y: 1.1, z: 0 },
+          { x: -0.9, y: -0.75, z: 0.9 },
+          { x: 0.9, y: -0.75, z: 0.9 },
+          { x: 0.9, y: -0.75, z: -0.9 },
+          { x: -0.9, y: -0.75, z: -0.9 },
+        ],
+        faces: [
+          [0, 1, 2],
+          [0, 2, 3],
+          [0, 3, 4],
+          [0, 4, 1],
+          [1, 4, 3, 2],
+        ],
+      };
+    case 'prism':
+    case 'prism_h': {
+      const horiz = type === 'prism_h';
+      const verts: Vec3[] = horiz
+        ? [
+            { x: -0.75, y: -0.65, z: 0.95 },
+            { x: 0.75, y: -0.65, z: 0.95 },
+            { x: 0, y: 0.68, z: 0.95 },
+            { x: -0.75, y: -0.65, z: -0.95 },
+            { x: 0.75, y: -0.65, z: -0.95 },
+            { x: 0, y: 0.68, z: -0.95 },
+          ]
+        : [
+            { x: -0.85, y: -0.9, z: 0.6 },
+            { x: 0.85, y: -0.9, z: 0.6 },
+            { x: 0, y: -0.9, z: -0.85 },
+            { x: -0.85, y: 0.9, z: 0.6 },
+            { x: 0.85, y: 0.9, z: 0.6 },
+            { x: 0, y: 0.9, z: -0.85 },
+          ];
+      return {
+        verts,
+        faces: [
+          [0, 2, 1],
+          [3, 4, 5],
+          [0, 1, 4, 3],
+          [1, 2, 5, 4],
+          [2, 0, 3, 5],
+        ],
+      };
+    }
+    case 'hex_prism': {
+      const verts: Vec3[] = [];
+      for (const z of [0.95, -0.95]) {
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          verts.push({ x: Math.cos(a) * 0.72, y: Math.sin(a) * 0.72, z });
+        }
+      }
+      const faces: number[][] = [
+        [0, 1, 2, 3, 4, 5],
+        [11, 10, 9, 8, 7, 6],
+      ];
+      for (let k = 0; k < 6; k++) {
+        const nk = (k + 1) % 6;
+        faces.push([k, nk, nk + 6, k + 6]);
+      }
+      return { verts, faces };
+    }
+    default:
+      return null;
+  }
+}
+
+function mirrorGeometry(
+  geo: Shape3DGeometry,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  flipX: boolean,
+  flipY: boolean
+): Shape3DGeometry {
+  const mp = (p: Point2D): Point2D => ({
+    x: flipX ? 2 * x + w - p.x : p.x,
+    y: flipY ? 2 * y + h - p.y : p.y,
+  });
+  return {
+    outline: geo.outline.map(mp),
+    paths: geo.paths.map((path) => ({ ...path, points: path.points.map(mp) })),
+    dots: geo.dots?.map(mp),
+  };
+}
+
 export function getShape3DGeometry(
   type: Shape3DType,
   x: number,
   y: number,
   w: number,
-  h: number
+  h: number,
+  view: Shape3DView = 'default'
+): Shape3DGeometry {
+  if (view === 'high_angle' || view === 'low_angle') {
+    const def = getPolyhedronDefinition(type);
+    if (def) {
+      const isHigh = view === 'high_angle';
+      return projectPolyhedron3D(
+        def.verts,
+        def.faces,
+        isHigh ? 34 : 22,
+        isHigh ? 44 : 13,
+        x,
+        y,
+        w,
+        h
+      );
+    }
+  }
+  const elFactor = view === 'high_angle' ? 1.55 : view === 'low_angle' ? 0.52 : 1;
+  const baseGeo = getBaseShape3DGeometry(type, x, y, w, h, elFactor);
+  if (view === 'flip_x') return mirrorGeometry(baseGeo, x, y, w, h, true, false);
+  if (view === 'flip_y') return mirrorGeometry(baseGeo, x, y, w, h, false, true);
+  if (view === 'flip_xy') return mirrorGeometry(baseGeo, x, y, w, h, true, true);
+  return baseGeo;
+}
+
+function getBaseShape3DGeometry(
+  type: Shape3DType,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  elFactor = 1
 ): Shape3DGeometry {
   switch (type) {
     case 'cuboid': {
@@ -268,7 +621,7 @@ export function getShape3DGeometry(
       const cy = y + h / 2;
       const rx = w / 2;
       const ry = h / 2;
-      const eqRy = ry * 0.28;
+      const eqRy = Math.min(ry * 0.72, ry * 0.28 * elFactor);
       const outer = arcPoints(cx, cy, rx, ry, 0, Math.PI * 2, 64);
       const eqFront = arcPoints(cx, cy, rx, eqRy, 0, Math.PI, 36);
       const eqBack = arcPoints(cx, cy, rx, eqRy, Math.PI, Math.PI * 2, 36);
@@ -288,7 +641,7 @@ export function getShape3DGeometry(
     case 'cylinder': {
       const cx = x + w / 2;
       const rx = w / 2;
-      const ry = Math.min(h * 0.16, rx * 0.45);
+      const ry = Math.min(h * 0.34, Math.min(h * 0.16, rx * 0.45) * elFactor);
       const topCy = y + ry;
       const botCy = y + h - ry;
 
@@ -328,7 +681,7 @@ export function getShape3DGeometry(
       const nx = -uy;
       const ny = ux;
       const rMajor = Math.min(w, h) * 0.3;
-      const rMinor = rMajor * 0.56;
+      const rMinor = Math.min(rMajor * 0.85, rMajor * 0.56 * elFactor);
 
       const ellipseAt = (cx: number, cy: number, start: number, end: number, steps: number) => {
         const pts: Point2D[] = [];
@@ -386,7 +739,7 @@ export function getShape3DGeometry(
     case 'cone': {
       const cx = x + w / 2;
       const rx = w / 2;
-      const ry = Math.min(h * 0.18, rx * 0.45);
+      const ry = Math.min(h * 0.36, Math.min(h * 0.18, rx * 0.45) * elFactor);
       const botCy = y + h - ry;
       const apex = { x: cx, y };
       const left = { x, y: botCy };
@@ -490,6 +843,7 @@ export function getShape3DGeometry(
 export interface DrawShape3DOptions {
   color: string;
   width: number;
+  view?: Shape3DView;
   alpha?: number;
   fillColor?: string;
   isHoveredBlinking?: boolean;
@@ -510,6 +864,7 @@ export function drawShape3DOnCanvas(
   const {
     color,
     width: lineWidth,
+    view = 'default',
     alpha = 1,
     fillColor,
     isHoveredBlinking = false,
@@ -518,7 +873,7 @@ export function drawShape3DOnCanvas(
     dashSize = 6,
   } = opts;
 
-  const geo = getShape3DGeometry(type, minX, minY, width, height);
+  const geo = getShape3DGeometry(type, minX, minY, width, height, view);
 
   ctx.save();
   ctx.lineCap = 'round';

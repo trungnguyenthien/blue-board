@@ -9,33 +9,43 @@ import {
   Sparkles,
   Flame,
   Car,
+  Trees,
   Check,
   Info,
   MousePointerClick,
 } from 'lucide-react';
 import { useBoardStore } from '../../store/useBoardStore';
-import { SHAPE_3D_OPTIONS, getShape3DGeometry, type Shape3DType } from '../../utils/shapes3d';
+import { SHAPE_3D_OPTIONS, SHAPE_3D_VIEWS, getShape3DGeometry, type Shape3DType, type Shape3DView } from '../../utils/shapes3d';
 import { generateWavePoints, type WaveType } from '../../utils/waveGenerator';
 import { getAxisGeometry, XYZ_STYLE_OPTIONS, type AxisConfig, type AxisMode } from '../../utils/axes';
 import {
   CIRCUIT_COMPONENTS,
   STICK_POSES,
   VEHICLE_TYPES,
+  SCENERY_TREES,
+  SCENERY_POLES,
+  SCENERY_LAMPS,
+  SCENERY_BUILDINGS,
   getPhysicsRenderPrimitives,
   type CircuitComponentType,
   type PhysicsShapeConfig,
   type PhysicsShapeKind,
   type StickPose,
   type VehicleType,
+  type SceneryVariant,
 } from '../../utils/physicsShapes';
 
 // ============================================================
 // Preview SVG Helpers
 // ============================================================
 
-const Shape3DPreview: React.FC<{ type: Shape3DType; size?: number }> = ({ type, size = 44 }) => {
+const Shape3DPreview: React.FC<{ type: Shape3DType; view?: Shape3DView; size?: number }> = ({
+  type,
+  view = 'default',
+  size = 44,
+}) => {
   const pad = size * 0.14;
-  const geo = getShape3DGeometry(type, pad, pad, size - pad * 2, size - pad * 2);
+  const geo = getShape3DGeometry(type, pad, pad, size - pad * 2, size - pad * 2, view);
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
       {geo.paths.map((p, i) => {
@@ -269,7 +279,7 @@ const PhysicsPreview: React.FC<{
 // Catalog & Vietnamese Descriptions
 // ============================================================
 
-type CategoryId = '3d' | 'axis' | 'wave' | 'mech' | 'elec' | 'optics' | 'thermo_nuc' | 'people_vehicles';
+type CategoryId = '3d' | 'axis' | 'wave' | 'mech' | 'elec' | 'optics' | 'thermo_nuc' | 'people_vehicles' | 'scenery';
 
 const CATEGORIES: { id: CategoryId; label: string; desc: string; icon: React.ReactNode }[] = [
   { id: '3d', label: 'Khối 3D', desc: '12 hình không gian nét đứt', icon: <Box className="w-4 h-4" /> },
@@ -280,6 +290,7 @@ const CATEGORIES: { id: CategoryId; label: string; desc: string; icon: React.Rea
   { id: 'optics', label: 'Quang học', desc: 'Thấu kính, Gương, Khe Young', icon: <Sparkles className="w-4 h-4" /> },
   { id: 'thermo_nuc', label: 'Nhiệt & Hạt nhân', desc: 'Xi-lanh khí, Tia α/β/γ', icon: <Flame className="w-4 h-4" /> },
   { id: 'people_vehicles', label: 'Người & Xe', desc: '14 tư thế người, 9 phương tiện', icon: <Car className="w-4 h-4" /> },
+  { id: 'scenery', label: 'Cảnh vật', desc: 'Cây, Cột điện, Đèn, Nhà (16)', icon: <Trees className="w-4 h-4" /> },
 ];
 
 type SelectedItem =
@@ -293,6 +304,7 @@ type SelectedItem =
       bfieldDir?: 'in' | 'out';
       stickPose?: StickPose;
       vehicleType?: VehicleType;
+      sceneryVariant?: SceneryVariant;
     };
 
 const SHAPE3D_DESC: Record<Shape3DType, string> = {
@@ -587,6 +599,13 @@ const PHYSICS_INFO: Record<
     usage: 'Dùng cho bài toán động học (quãng đường, vận tốc, đuổi nhau), va chạm, hãm phanh và công suất máy.',
     howTo: 'Kéo khung chữ nhật. Có thể lật trái ↔ phải và bật thêm vạch gió chuyển động.',
   },
+  scenery: {
+    name: 'Cảnh vật minh họa',
+    mode: 'Kéo khung',
+    short: '16 mẫu: Cây cối (4), Cột điện (4), Cột đèn (4), Nhà cửa (4).',
+    usage: 'Dùng dựng nhanh bối cảnh thực tế cho bài toán mốc chuyển động, bóng râm quang học, truyền tải điện năng hoặc chiếu sáng.',
+    howTo: 'Kéo khung chữ nhật để đặt cảnh vật. Có thể lật trái ↔ phải bằng nút Quay hướng.',
+  },
 };
 
 const ANGLE_LABEL_PRESETS = ['', 'α', 'β', 'θ', 'φ', 'i', 'r', '90°'];
@@ -599,12 +618,14 @@ export const ShapesLibraryModal: React.FC = () => {
     tool,
     lastShapeTool,
     activeShape3D,
+    activeShape3DView,
     waveType,
     waveCycles,
     activeAxisConfig,
     activePhysicsConfig,
     setTool,
     setActiveShape3D,
+    setActiveShape3DView,
     setWaveType,
     setWaveCycles,
     setActiveAxisConfig,
@@ -645,6 +666,8 @@ export const ShapesLibraryModal: React.FC = () => {
         setCategory('wave');
       } else if (k === 'curve_preset') {
         setCategory('axis');
+      } else if (k === 'scenery') {
+        setCategory('scenery');
       } else if (k === 'stick_figure' || k === 'vehicle') {
         setCategory('people_vehicles');
       } else if (k === 'piston' || k === 'radiation' || k === 'phase_change' || k === 'nucleus') {
@@ -672,6 +695,7 @@ export const ShapesLibraryModal: React.FC = () => {
         bfieldDir: activePhysicsConfig.bfieldDir,
         stickPose: activePhysicsConfig.stickPose,
         vehicleType: activePhysicsConfig.vehicleType,
+        sceneryVariant: activePhysicsConfig.sceneryVariant,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -705,6 +729,7 @@ export const ShapesLibraryModal: React.FC = () => {
       if (item.bfieldDir) partial.bfieldDir = item.bfieldDir;
       if (item.stickPose) partial.stickPose = item.stickPose;
       if (item.vehicleType) partial.vehicleType = item.vehicleType;
+      if (item.sceneryVariant) partial.sceneryVariant = item.sceneryVariant;
       setActivePhysicsConfig(partial);
       setTool('physics');
     }
@@ -725,6 +750,7 @@ export const ShapesLibraryModal: React.FC = () => {
       if (item.bfieldDir) partial.bfieldDir = item.bfieldDir;
       if (item.stickPose) partial.stickPose = item.stickPose;
       if (item.vehicleType) partial.vehicleType = item.vehicleType;
+      if (item.sceneryVariant) partial.sceneryVariant = item.sceneryVariant;
       setActivePhysicsConfig(partial);
     }
   };
@@ -736,6 +762,7 @@ export const ShapesLibraryModal: React.FC = () => {
       if (item.id === 'bfield') return selected.bfieldDir === item.bfieldDir;
       if (item.id === 'stick_figure') return selected.stickPose === item.stickPose;
       if (item.id === 'vehicle') return selected.vehicleType === item.vehicleType;
+      if (item.id === 'scenery') return selected.sceneryVariant === item.sceneryVariant;
     }
     return true;
   };
@@ -821,6 +848,16 @@ export const ShapesLibraryModal: React.FC = () => {
         howTo: PHYSICS_INFO.vehicle.howTo,
       };
     }
+    if (selected.id === 'scenery') {
+      const all = [...SCENERY_TREES, ...SCENERY_POLES, ...SCENERY_LAMPS, ...SCENERY_BUILDINGS];
+      const sc = all.find((s) => s.id === (selected.sceneryVariant || activePhysicsConfig.sceneryVariant));
+      return {
+        title: sc ? sc.label : PHYSICS_INFO.scenery.name,
+        mode: PHYSICS_INFO.scenery.mode,
+        usage: PHYSICS_INFO.scenery.usage,
+        howTo: PHYSICS_INFO.scenery.howTo,
+      };
+    }
     const info = PHYSICS_INFO[selected.id];
     return { title: info.name, mode: info.mode, usage: info.usage, howTo: info.howTo };
   };
@@ -896,7 +933,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       }`}
                     >
                       <div className="h-14 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
-                        <Shape3DPreview type={opt.id} size={48} />
+                        <Shape3DPreview type={opt.id} view={activeShape3DView} size={48} />
                       </div>
                       <div>
                         <div className="text-xs font-semibold">{opt.label}</div>
@@ -1324,6 +1361,50 @@ export const ShapesLibraryModal: React.FC = () => {
                 </div>
               </div>
             )}
+            {category === 'scenery' && (
+              <div className="space-y-4">
+                {(
+                  [
+                    { title: 'Cây cối (4 mẫu)', items: SCENERY_TREES },
+                    { title: 'Cột điện (4 mẫu)', items: SCENERY_POLES },
+                    { title: 'Cột đèn (4 mẫu)', items: SCENERY_LAMPS },
+                    { title: 'Nhà cửa (4 mẫu)', items: SCENERY_BUILDINGS },
+                  ] as const
+                ).map((group) => (
+                  <div key={group.title}>
+                    <div className="text-xs font-semibold text-slate-300 mb-2">{group.title}</div>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                      {group.items.map((sc) => {
+                        const item: SelectedItem = { group: 'physics', id: 'scenery', sceneryVariant: sc.id };
+                        const active = isSelected(item);
+                        return (
+                          <button
+                            key={sc.id}
+                            onClick={() => selectItem(item)}
+                            onDoubleClick={() => applyItemAndClose(item)}
+                            className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
+                              active
+                                ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
+                                : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                            }`}
+                          >
+                            <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                              <PhysicsPreview
+                                config={{ ...activePhysicsConfig, kind: 'scenery', sceneryVariant: sc.id }}
+                                width={66}
+                                height={62}
+                                showLabels={false}
+                              />
+                            </div>
+                            <div className="text-[11px] font-medium truncate">{sc.label}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Right: Live Preview + Vietnamese Explanation + Customization */}
@@ -1331,7 +1412,9 @@ export const ShapesLibraryModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {/* Large Live Preview */}
               <div className="h-32 rounded-xl bg-slate-950 border border-slate-700/80 flex items-center justify-center text-blue-300 p-2">
-                {selected.group === 'shape3d' && <Shape3DPreview type={selected.id} size={104} />}
+                {selected.group === 'shape3d' && (
+                  <Shape3DPreview type={selected.id} view={activeShape3DView} size={104} />
+                )}
                 {selected.group === 'axis' && (
                   <AxisPreview config={{ ...activeAxisConfig, mode: selected.id }} width={220} height={116} />
                 )}
@@ -1350,8 +1433,15 @@ export const ShapesLibraryModal: React.FC = () => {
                       ...(selected.bfieldDir ? { bfieldDir: selected.bfieldDir } : {}),
                       ...(selected.stickPose ? { stickPose: selected.stickPose } : {}),
                       ...(selected.vehicleType ? { vehicleType: selected.vehicleType } : {}),
+                      ...(selected.sceneryVariant ? { sceneryVariant: selected.sceneryVariant } : {}),
                     }}
-                    width={selected.id === 'phasor' || selected.id === 'stick_figure' ? 120 : 220}
+                    width={
+                      selected.id === 'phasor' ||
+                      selected.id === 'stick_figure' ||
+                      selected.id === 'scenery'
+                        ? 120
+                        : 220
+                    }
                     height={108}
                   />
                 )}
@@ -1387,6 +1477,29 @@ export const ShapesLibraryModal: React.FC = () => {
 
               {/* Customization Controls */}
               <div className="space-y-2.5 text-xs">
+                {selected.group === 'shape3d' && (
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70">
+                    <div className="text-[11px] font-semibold text-slate-300">Góc nhìn 3D</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {SHAPE_3D_VIEWS.map((v) => (
+                        <button
+                          key={v.id}
+                          title={v.desc}
+                          onClick={() => setActiveShape3DView(v.id)}
+                          className={`p-1.5 rounded-lg flex flex-col items-center gap-1 border transition-colors cursor-pointer ${
+                            activeShape3DView === v.id
+                              ? 'bg-blue-600/30 border-blue-500 text-white'
+                              : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <Shape3DPreview type={selected.id} view={v.id} size={34} />
+                          <span className="text-[9px] leading-tight text-center">{v.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {selected.group === 'axis' && (
                   <div className="space-y-2.5 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70">
                     <div className="text-[11px] font-semibold text-slate-300">Tuỳ biến hệ trục</div>
@@ -2304,6 +2417,15 @@ export const ShapesLibraryModal: React.FC = () => {
                           />
                         </label>
                       </div>
+                    )}
+
+                    {selected.id === 'scenery' && (
+                      <button
+                        onClick={() => setActivePhysicsConfig({ sceneryFlip: !activePhysicsConfig.sceneryFlip })}
+                        className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                      >
+                        ⇄ Quay hướng: {activePhysicsConfig.sceneryFlip ? 'Sang trái' : 'Sang phải'}
+                      </button>
                     )}
                   </div>
                 )}

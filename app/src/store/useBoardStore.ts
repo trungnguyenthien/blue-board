@@ -10,7 +10,7 @@ import {
   type SessionMeta,
 } from '../utils/sessionStorage';
 
-import { type Shape3DType } from '../utils/shapes3d';
+import { type Shape3DType, type Shape3DView } from '../utils/shapes3d';
 import { type WaveType } from '../utils/waveGenerator';
 import { DEFAULT_AXIS_CONFIG, type AxisConfig } from '../utils/axes';
 import {
@@ -33,6 +33,7 @@ export interface NoteStroke {
   isHighlighter: boolean;
   fillColor?: string;
   shape3D?: Shape3DType;
+  shape3DView?: Shape3DView;
   axisConfig?: AxisConfig;
   lineStyle?: LineStyleConfig;
   physicsShape?: PhysicsShapeConfig;
@@ -65,6 +66,7 @@ export interface NormalizedStroke {
   isHighlighter: boolean;
   fillColor?: string;
   shape3D?: Shape3DType;
+  shape3DView?: Shape3DView;
   axisConfig?: AxisConfig;
   lineStyle?: LineStyleConfig;
   physicsShape?: PhysicsShapeConfig;
@@ -89,6 +91,7 @@ interface BoardState {
   strokeWidth: number;
   shapeRecognition: boolean;
   activeShape3D: Shape3DType;
+  activeShape3DView: Shape3DView;
   waveType: WaveType;
   waveCycles: number;
   activeAxisConfig: AxisConfig;
@@ -134,6 +137,7 @@ interface BoardState {
   setStrokeWidth: (width: number) => void;
   toggleShapeRecognition: () => void;
   setActiveShape3D: (shape: Shape3DType) => void;
+  setActiveShape3DView: (view: Shape3DView) => void;
   setWaveType: (waveType: WaveType) => void;
   setWaveCycles: (cycles: number) => void;
   setActiveAxisConfig: (partial: Partial<AxisConfig>) => void;
@@ -229,6 +233,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   strokeWidth: 3,
   shapeRecognition: true,
   activeShape3D: 'cuboid',
+  activeShape3DView: 'default',
   waveType: 'sin',
   waveCycles: 2,
   activeAxisConfig: DEFAULT_AXIS_CONFIG,
@@ -418,6 +423,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   toggleShapeRecognition: () =>
     set((state) => ({ shapeRecognition: !state.shapeRecognition })),
   setActiveShape3D: (activeShape3D) => set({ activeShape3D }),
+  setActiveShape3DView: (activeShape3DView) => set({ activeShape3DView }),
   setWaveType: (waveType) => set({ waveType }),
   setWaveCycles: (cycles) =>
     set({ waveCycles: Number.isFinite(cycles) ? Math.min(20, Math.max(0.25, cycles)) : 2 }),

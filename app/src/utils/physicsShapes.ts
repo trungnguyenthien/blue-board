@@ -319,7 +319,59 @@ export type PhysicsShapeKind =
   | 'nucleus'
   // Hình người dạng stick & Phương tiện cơ giới
   | 'stick_figure'
-  | 'vehicle';
+  | 'vehicle'
+  // Cảnh vật: Cây cối, Cột điện, Cột đèn, Nhà cửa (mỗi loại 4 mẫu)
+  | 'scenery';
+
+export type SceneryVariant =
+  // Cây cối (4 mẫu)
+  | 'tree_round'
+  | 'tree_pine'
+  | 'tree_cloud'
+  | 'tree_palm'
+  // Cột điện (4 mẫu)
+  | 'pole_single'
+  | 'pole_double'
+  | 'pole_pylon'
+  | 'pole_guy'
+  // Cột đèn (4 mẫu)
+  | 'lamp_single'
+  | 'lamp_double'
+  | 'lamp_park'
+  | 'lamp_flood'
+  // Nhà cửa (4 mẫu)
+  | 'house_simple'
+  | 'house_2story'
+  | 'building_tall'
+  | 'building_factory';
+
+export const SCENERY_TREES: { id: SceneryVariant; label: string }[] = [
+  { id: 'tree_round', label: 'Cây tán tròn' },
+  { id: 'tree_pine', label: 'Cây thông' },
+  { id: 'tree_cloud', label: 'Cây cổ thụ nhiều tán' },
+  { id: 'tree_palm', label: 'Cây dừa' },
+];
+
+export const SCENERY_POLES: { id: SceneryVariant; label: string }[] = [
+  { id: 'pole_single', label: 'Cột điện 1 tầng xà' },
+  { id: 'pole_double', label: 'Cột điện 2 tầng xà' },
+  { id: 'pole_pylon', label: 'Tháp điện cao thế' },
+  { id: 'pole_guy', label: 'Cột điện có dây néo' },
+];
+
+export const SCENERY_LAMPS: { id: SceneryVariant; label: string }[] = [
+  { id: 'lamp_single', label: 'Đèn đường cần đơn' },
+  { id: 'lamp_double', label: 'Đèn đường cần đôi' },
+  { id: 'lamp_park', label: 'Đèn công viên cổ điển' },
+  { id: 'lamp_flood', label: 'Cột đèn pha cao áp' },
+];
+
+export const SCENERY_BUILDINGS: { id: SceneryVariant; label: string }[] = [
+  { id: 'house_simple', label: 'Nhà cấp 4 mái ngói' },
+  { id: 'house_2story', label: 'Nhà 2 tầng' },
+  { id: 'building_tall', label: 'Tòa nhà cao tầng' },
+  { id: 'building_factory', label: 'Nhà xưởng / Trường học' },
+];
 
 export type StickPose =
   | 'standing'
@@ -607,6 +659,10 @@ export interface PhysicsShapeConfig {
   vehicleType: VehicleType;
   vehicleFlip: boolean;
   vehicleMotionLines: boolean;
+
+  // Scenery (Cây cối, Cột điện, Cột đèn, Nhà cửa)
+  sceneryVariant: SceneryVariant;
+  sceneryFlip: boolean;
 }
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
@@ -775,6 +831,9 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsShapeConfig = {
   vehicleType: 'sedan',
   vehicleFlip: false,
   vehicleMotionLines: false,
+
+  sceneryVariant: 'tree_round',
+  sceneryFlip: false,
 };
 
 export function getPhysicsInteractionMode(
@@ -4082,6 +4141,283 @@ function buildVehicle(out: RenderPrimitives, config: PhysicsShapeConfig, points:
 }
 
 // ============================================================
+// Cảnh vật: Cây cối (4), Cột điện (4), Cột đèn (4), Nhà cửa (4)
+// ============================================================
+
+function buildScenery(out: RenderPrimitives, config: PhysicsShapeConfig, points: PhysPoint[]) {
+  const b = getStrokeBounds(points);
+  if (b.width < 12 || b.height < 14) return;
+
+  const flip = config.sceneryFlip;
+  const ox = b.minX;
+  const oy = b.minY;
+  const w = b.width;
+  const h = b.height;
+
+  const mapP = (u: number, v: number): PhysPoint => ({
+    x: ox + (flip ? 1 - u : u) * w,
+    y: oy + v * h,
+  });
+  const seg = (u1: number, v1: number, u2: number, v2: number, wf = 0.9) => {
+    const a = mapP(u1, v1);
+    const c = mapP(u2, v2);
+    out.segments.push({ x1: a.x, y1: a.y, x2: c.x, y2: c.y, widthFactor: wf });
+  };
+  const poly = (pts: [number, number][], closed = true, wf = 0.95) => {
+    out.polygons.push({ points: pts.map(([u, v]) => mapP(u, v)), closed, widthFactor: wf });
+  };
+  const circ = (u: number, v: number, rFrac: number, filled = false, wf = 0.9) => {
+    const c = mapP(u, v);
+    out.circles.push({ cx: c.x, cy: c.y, r: Math.max(2, rFrac * Math.min(w, h)), filled, widthFactor: wf });
+  };
+
+  switch (config.sceneryVariant) {
+    // ---- 4 mẫu Cây cối ----
+    case 'tree_round':
+      seg(0.5, 0.56, 0.5, 0.95, 1.3);
+      seg(0.5, 0.72, 0.38, 0.62, 0.75);
+      seg(0.5, 0.68, 0.62, 0.58, 0.75);
+      circ(0.5, 0.34, 0.28);
+      seg(0.32, 0.95, 0.68, 0.95, 0.65);
+      break;
+    case 'tree_pine':
+      seg(0.5, 0.76, 0.5, 0.95, 1.3);
+      poly([[0.5, 0.08], [0.28, 0.36], [0.72, 0.36]]);
+      poly([[0.5, 0.26], [0.22, 0.56], [0.78, 0.56]]);
+      poly([[0.5, 0.44], [0.16, 0.78], [0.84, 0.78]]);
+      seg(0.34, 0.95, 0.66, 0.95, 0.65);
+      break;
+    case 'tree_cloud':
+      // Trunk + branches
+      poly([[0.44, 0.95], [0.46, 0.56], [0.54, 0.56], [0.56, 0.95]]);
+      seg(0.48, 0.62, 0.32, 0.48, 0.8);
+      seg(0.52, 0.62, 0.68, 0.48, 0.8);
+      // Multi-puff canopy
+      circ(0.3, 0.44, 0.16);
+      circ(0.7, 0.44, 0.16);
+      circ(0.4, 0.28, 0.18);
+      circ(0.6, 0.28, 0.18);
+      circ(0.5, 0.2, 0.17);
+      seg(0.28, 0.95, 0.72, 0.95, 0.65);
+      break;
+    case 'tree_palm': {
+      // Gently curved trunk
+      const t0 = mapP(0.36, 0.95);
+      const t1 = mapP(0.48, 0.62);
+      const t2 = mapP(0.54, 0.32);
+      out.polygons.push({ points: quadBezierPts(t0, t1, t2, 16), closed: false, widthFactor: 1.4 });
+      // Palm fronds
+      const fronds: [number, number, number, number][] = [
+        [0.24, 0.16, 0.12, 0.34],
+        [0.34, 0.06, 0.22, 0.16],
+        [0.74, 0.06, 0.86, 0.18],
+        [0.82, 0.2, 0.92, 0.38],
+        [0.74, 0.34, 0.84, 0.5],
+        [0.3, 0.3, 0.16, 0.48],
+      ];
+      for (const [cu, cv, eu, ev] of fronds) {
+        out.polygons.push({ points: quadBezierPts(t2, mapP(cu, cv), mapP(eu, ev), 12), closed: false, widthFactor: 0.95 });
+      }
+      seg(0.18, 0.95, 0.56, 0.95, 0.65);
+      break;
+    }
+
+    // ---- 4 mẫu Cột điện ----
+    case 'pole_single':
+      seg(0.5, 0.14, 0.5, 0.95, 1.3);
+      seg(0.18, 0.26, 0.82, 0.26, 1.15);
+      seg(0.32, 0.4, 0.5, 0.26, 0.65);
+      seg(0.68, 0.4, 0.5, 0.26, 0.65);
+      // 3 insulators
+      for (const u of [0.22, 0.5, 0.78]) {
+        seg(u, 0.19, u, 0.26, 0.75);
+        circ(u, 0.18, 0.025, true);
+      }
+      seg(0.32, 0.95, 0.68, 0.95, 0.65);
+      break;
+    case 'pole_double':
+      seg(0.5, 0.1, 0.5, 0.95, 1.3);
+      // Upper crossarm
+      seg(0.24, 0.2, 0.76, 0.2, 1.05);
+      for (const u of [0.28, 0.72]) {
+        seg(u, 0.14, u, 0.2, 0.7);
+        circ(u, 0.13, 0.025, true);
+      }
+      // Lower crossarm
+      seg(0.16, 0.36, 0.84, 0.36, 1.05);
+      for (const u of [0.2, 0.8]) {
+        seg(u, 0.3, u, 0.36, 0.7);
+        circ(u, 0.29, 0.025, true);
+      }
+      // Diagonal braces
+      seg(0.36, 0.48, 0.5, 0.36, 0.6);
+      seg(0.64, 0.48, 0.5, 0.36, 0.6);
+      seg(0.3, 0.95, 0.7, 0.95, 0.65);
+      break;
+    case 'pole_pylon':
+      // Lattice tower legs
+      seg(0.24, 0.95, 0.44, 0.18, 1.1);
+      seg(0.76, 0.95, 0.56, 0.18, 1.1);
+      seg(0.44, 0.18, 0.5, 0.06, 0.95);
+      seg(0.56, 0.18, 0.5, 0.06, 0.95);
+      // Horizontal braces & X trusses
+      seg(0.3, 0.72, 0.7, 0.72, 0.65);
+      seg(0.36, 0.48, 0.64, 0.48, 0.65);
+      seg(0.41, 0.3, 0.59, 0.3, 0.65);
+      seg(0.24, 0.95, 0.7, 0.72, 0.55);
+      seg(0.76, 0.95, 0.3, 0.72, 0.55);
+      seg(0.3, 0.72, 0.64, 0.48, 0.55);
+      seg(0.7, 0.72, 0.36, 0.48, 0.55);
+      seg(0.36, 0.48, 0.59, 0.3, 0.55);
+      seg(0.64, 0.48, 0.41, 0.3, 0.55);
+      // Crossarms (2 tiers)
+      poly([[0.12, 0.28], [0.41, 0.2], [0.59, 0.2], [0.88, 0.28]], false, 0.85);
+      seg(0.12, 0.28, 0.41, 0.3, 0.7);
+      seg(0.88, 0.28, 0.59, 0.3, 0.7);
+      poly([[0.16, 0.46], [0.38, 0.39], [0.62, 0.39], [0.84, 0.46]], false, 0.85);
+      seg(0.16, 0.46, 0.36, 0.48, 0.7);
+      seg(0.84, 0.46, 0.64, 0.48, 0.7);
+      break;
+    case 'pole_guy':
+      // Pole + crossarm
+      seg(0.38, 0.14, 0.38, 0.95, 1.3);
+      seg(0.14, 0.24, 0.62, 0.24, 1.05);
+      for (const u of [0.18, 0.38, 0.58]) {
+        seg(u, 0.18, u, 0.24, 0.7);
+        circ(u, 0.17, 0.025, true);
+      }
+      // Diagonal guy wire anchored to ground
+      seg(0.38, 0.3, 0.84, 0.95, 0.65);
+      seg(0.84, 0.95, 0.88, 0.86, 0.8);
+      seg(0.12, 0.95, 0.92, 0.95, 0.65);
+      break;
+
+    // ---- 4 mẫu Cột đèn ----
+    case 'lamp_single':
+      seg(0.28, 0.95, 0.28, 0.22, 1.25);
+      seg(0.22, 0.95, 0.34, 0.95, 1.3);
+      // Curved arm to right
+      out.polygons.push({
+        points: quadBezierPts(mapP(0.28, 0.24), mapP(0.32, 0.1), mapP(0.68, 0.16), 14),
+        closed: false,
+        widthFactor: 1.0,
+      });
+      // Lamp head + subtle light rays
+      poly([[0.62, 0.15], [0.76, 0.15], [0.72, 0.23], [0.66, 0.23]], true, 0.85);
+      seg(0.64, 0.27, 0.58, 0.35, 0.5);
+      seg(0.69, 0.27, 0.69, 0.36, 0.5);
+      seg(0.74, 0.27, 0.8, 0.35, 0.5);
+      break;
+    case 'lamp_double':
+      seg(0.5, 0.95, 0.5, 0.2, 1.25);
+      seg(0.4, 0.95, 0.6, 0.95, 1.3);
+      out.polygons.push({
+        points: quadBezierPts(mapP(0.5, 0.24), mapP(0.44, 0.1), mapP(0.2, 0.16), 12),
+        closed: false,
+        widthFactor: 0.95,
+      });
+      out.polygons.push({
+        points: quadBezierPts(mapP(0.5, 0.24), mapP(0.56, 0.1), mapP(0.8, 0.16), 12),
+        closed: false,
+        widthFactor: 0.95,
+      });
+      poly([[0.13, 0.15], [0.27, 0.15], [0.24, 0.23], [0.16, 0.23]], true, 0.85);
+      poly([[0.73, 0.15], [0.87, 0.15], [0.84, 0.23], [0.76, 0.23]], true, 0.85);
+      break;
+    case 'lamp_park':
+      // Classic ornate pole + base pedestal
+      poly([[0.42, 0.95], [0.45, 0.78], [0.55, 0.78], [0.58, 0.95]]);
+      seg(0.5, 0.78, 0.5, 0.36, 1.2);
+      // Lantern globe
+      circ(0.5, 0.24, 0.11);
+      // Decorative cap
+      poly([[0.36, 0.14], [0.5, 0.06], [0.64, 0.14]], true, 0.85);
+      seg(0.32, 0.95, 0.68, 0.95, 0.65);
+      break;
+    case 'lamp_flood':
+      // Tall stadium floodlight tower
+      seg(0.46, 0.95, 0.48, 0.26, 1.15);
+      seg(0.54, 0.95, 0.52, 0.26, 1.15);
+      seg(0.4, 0.95, 0.6, 0.95, 1.2);
+      // Head frame with 4 floodlights
+      poly([[0.24, 0.1], [0.76, 0.1], [0.76, 0.28], [0.24, 0.28]], true, 1.0);
+      seg(0.5, 0.1, 0.5, 0.28, 0.65);
+      seg(0.24, 0.19, 0.76, 0.19, 0.65);
+      // Beam rays downward
+      seg(0.26, 0.3, 0.12, 0.44, 0.5);
+      seg(0.5, 0.3, 0.5, 0.46, 0.5);
+      seg(0.74, 0.3, 0.88, 0.44, 0.5);
+      break;
+
+    // ---- 4 mẫu Nhà cửa ----
+    case 'house_simple':
+      // Walls
+      poly([[0.16, 0.46], [0.84, 0.46], [0.84, 0.92], [0.16, 0.92]]);
+      // Pitched roof
+      poly([[0.08, 0.48], [0.5, 0.12], [0.92, 0.48]]);
+      // Chimney
+      poly([[0.66, 0.2], [0.76, 0.2], [0.76, 0.36], [0.66, 0.36]]);
+      // Door
+      poly([[0.42, 0.64], [0.58, 0.64], [0.58, 0.92], [0.42, 0.92]], true, 0.8);
+      // Windows
+      poly([[0.22, 0.58], [0.36, 0.58], [0.36, 0.72], [0.22, 0.72]], true, 0.7);
+      poly([[0.64, 0.58], [0.78, 0.58], [0.78, 0.72], [0.64, 0.72]], true, 0.7);
+      seg(0.06, 0.92, 0.94, 0.92, 0.65);
+      break;
+    case 'house_2story':
+      // 2-story body
+      poly([[0.16, 0.28], [0.84, 0.28], [0.84, 0.92], [0.16, 0.92]]);
+      // Flat roof overhang + floor divider
+      poly([[0.12, 0.22], [0.88, 0.22], [0.88, 0.28], [0.12, 0.28]]);
+      seg(0.16, 0.6, 0.84, 0.6, 0.75);
+      // Upper windows
+      poly([[0.24, 0.36], [0.42, 0.36], [0.42, 0.52], [0.24, 0.52]], true, 0.7);
+      poly([[0.58, 0.36], [0.76, 0.36], [0.76, 0.52], [0.58, 0.52]], true, 0.7);
+      // Lower door & window
+      poly([[0.24, 0.68], [0.42, 0.68], [0.42, 0.92], [0.24, 0.92]], true, 0.8);
+      poly([[0.58, 0.68], [0.76, 0.68], [0.76, 0.82], [0.58, 0.82]], true, 0.7);
+      seg(0.06, 0.92, 0.94, 0.92, 0.65);
+      break;
+    case 'building_tall':
+      // High-rise tower
+      poly([[0.24, 0.08], [0.76, 0.08], [0.76, 0.94], [0.24, 0.94]]);
+      seg(0.5, 0.02, 0.5, 0.08, 0.8);
+      // Window grid (4 rows x 3 cols)
+      for (let r = 0; r < 4; r++) {
+        const y1 = 0.16 + r * 0.16;
+        for (let c = 0; c < 3; c++) {
+          const x1 = 0.3 + c * 0.14;
+          poly([[x1, y1], [x1 + 0.1, y1], [x1 + 0.1, y1 + 0.1], [x1, y1 + 0.1]], true, 0.6);
+        }
+      }
+      // Entrance door
+      poly([[0.43, 0.82], [0.57, 0.82], [0.57, 0.94], [0.43, 0.94]], true, 0.8);
+      seg(0.1, 0.94, 0.9, 0.94, 0.65);
+      break;
+    case 'building_factory':
+      // Sawtooth factory / wide school hall
+      poly([
+        [0.08, 0.92],
+        [0.08, 0.42],
+        [0.34, 0.24],
+        [0.34, 0.42],
+        [0.6, 0.24],
+        [0.6, 0.42],
+        [0.86, 0.24],
+        [0.86, 0.92],
+      ]);
+      // Smokestack
+      poly([[0.74, 0.08], [0.82, 0.08], [0.82, 0.28], [0.74, 0.28]]);
+      // Wide windows
+      for (const u of [0.16, 0.38, 0.6]) {
+        poly([[u, 0.54], [u + 0.16, 0.54], [u + 0.16, 0.72], [u, 0.72]], true, 0.65);
+      }
+      seg(0.04, 0.92, 0.96, 0.92, 0.65);
+      break;
+  }
+}
+
+// ============================================================
 // Main Entrypoint
 // ============================================================
 
@@ -4208,6 +4544,9 @@ export function getPhysicsRenderPrimitives(
       break;
     case 'vehicle':
       buildVehicle(out, config, points);
+      break;
+    case 'scenery':
+      buildScenery(out, config, points);
       break;
   }
   return out;

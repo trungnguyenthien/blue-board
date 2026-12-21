@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 function stripLatexWrappers(raw: string): string {
   let text = raw.trim()
@@ -149,6 +150,59 @@ function localMathOcrPlugin(env: Record<string, string>): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), tailwindcss(), localMathOcrPlugin(env)],
+    base: './',
+    plugins: [
+      react(),
+      tailwindcss(),
+      localMathOcrPlugin(env),
+      VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
+        registerType: 'prompt',
+        injectRegister: false,
+        injectManifest: {
+          globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,woff,ttf}'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        },
+        manifest: {
+          id: '/blue-board/',
+          name: '[Lớp học Vật lý] Cô Thảo - Thầy Sang',
+          short_name: 'Lớp Vật lý',
+          description:
+            'Bảng giảng dạy Vật lý tương tác: Note, PDF, Camera, Thư viện Vật lý & Công thức LaTeX',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'any',
+          theme_color: '#0f172a',
+          background_color: '#0f172a',
+          lang: 'vi',
+          icons: [
+            {
+              src: './icons/icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: './icons/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: './icons/icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        devOptions: {
+          enabled: false,
+        },
+      }),
+    ],
   }
 })

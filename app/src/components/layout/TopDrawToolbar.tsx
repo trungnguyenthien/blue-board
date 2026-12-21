@@ -64,7 +64,6 @@ export const TopDrawToolbar: React.FC = () => {
     strokeWidth,
     shapeRecognition,
     lineStyle,
-    lastShapeTool,
     setTool,
     setColor,
     setStrokeWidth,
@@ -88,7 +87,7 @@ export const TopDrawToolbar: React.FC = () => {
     return () => window.removeEventListener('mousedown', onOutsideClick);
   }, [showLineMenu]);
 
-  // Hold-key tool switching: W=pen, E=line, R=fill, T=eraser, Y/O=last shape tool, U=wave, I=axis; release -> select (Q)
+  // Hold-key tool switching: W=pen, E=line, R=fill, T=eraser; release -> select (Q)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (document.activeElement as HTMLElement | null)?.tagName;
@@ -107,14 +106,11 @@ export const TopDrawToolbar: React.FC = () => {
       else if (k === 'e') setTool('line');
       else if (k === 'r') setTool('fill');
       else if (k === 't') setTool('eraser');
-      else if (k === 'y' || k === 'o') setTool(useBoardStore.getState().lastShapeTool);
-      else if (k === 'u') setTool('wave');
-      else if (k === 'i') setTool('axis');
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'e' || k === 'r' || k === 't' || k === 'y' || k === 'u' || k === 'i' || k === 'o') {
+      if (k === 'w' || k === 'e' || k === 'r' || k === 't') {
         setTool('select');
       }
     };
@@ -141,15 +137,6 @@ export const TopDrawToolbar: React.FC = () => {
 
   const isLibraryToolActive =
     tool === 'shape3d' || tool === 'wave' || tool === 'axis' || tool === 'physics';
-
-  const lastToolName =
-    lastShapeTool === 'shape3d'
-      ? 'Khối 3D'
-      : lastShapeTool === 'axis'
-      ? 'Hệ trục / Đồ thị'
-      : lastShapeTool === 'wave'
-      ? 'Sóng'
-      : 'Vật thể Vật lý';
 
   return (
     <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-800 border border-slate-700 rounded-xl">
@@ -312,7 +299,7 @@ export const TopDrawToolbar: React.FC = () => {
             setShowLineMenu(false);
             setShapesModalOpen(true);
           }}
-          title={`Thư viện Hình 3D, Đồ thị, Sóng & Vật lý — Giữ Y/O vẽ nhanh: ${lastToolName}`}
+          title="Thư viện Hình 3D, Đồ thị, Sóng & Vật lý"
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
             isLibraryToolActive
               ? 'bg-blue-600 text-white shadow-sm'

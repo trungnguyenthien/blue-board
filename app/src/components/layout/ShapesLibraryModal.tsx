@@ -866,25 +866,25 @@ export const ShapesLibraryModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) setShapesModalOpen(false);
       }}
     >
-      <div className="w-[94vw] max-w-5xl h-[84vh] max-h-[720px] bg-slate-900 text-slate-100 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-[94vw] max-w-5xl h-[84vh] max-h-[720px] bg-white text-slate-800 border border-slate-200 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-700/80 bg-slate-800/80 shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-slate-900">
               Thư viện Hình thể 3D, Đồ thị, Sóng &amp; Vật lý
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Nét vẽ tự động mảnh bằng <strong className="text-blue-400">25%</strong> độ dày nét đang chọn — hoạt động đồng bộ trên cả Note và PDF.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Nét vẽ tự động mảnh bằng <strong className="text-blue-600">25%</strong> độ dày nét đang chọn — hoạt động đồng bộ trên cả Note và PDF.
             </p>
           </div>
           <button
             onClick={() => setShapesModalOpen(false)}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700 cursor-pointer"
+            className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
             title="Đóng (Esc)"
           >
             <X className="w-5 h-5" />
@@ -894,28 +894,28 @@ export const ShapesLibraryModal: React.FC = () => {
         {/* 3-Column Body */}
         <div className="flex-1 min-h-0 flex">
           {/* Left: Categories */}
-          <nav className="w-52 shrink-0 border-r border-slate-700/80 bg-slate-900/60 p-2.5 space-y-1 overflow-y-auto">
+          <nav className="w-52 shrink-0 border-r border-slate-200 bg-slate-50/80 p-2.5 space-y-1 overflow-y-auto">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setCategory(cat.id)}
                 className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition-colors cursor-pointer ${
                   category === cat.id
-                    ? 'bg-blue-600/20 text-blue-300 border border-blue-500/40'
-                    : 'text-slate-300 hover:bg-slate-800 border border-transparent'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                    : 'text-slate-600 hover:bg-slate-100 border border-transparent'
                 }`}
               >
                 <span className="mt-0.5 shrink-0">{cat.icon}</span>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold truncate">{cat.label}</div>
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">{cat.desc}</div>
+                  <div className="text-[10px] text-slate-500 truncate mt-0.5">{cat.desc}</div>
                 </div>
               </button>
             ))}
           </nav>
 
           {/* Center: Cards Grid */}
-          <div className="flex-1 min-w-0 p-4 overflow-y-auto bg-slate-950/40">
+          <div className="flex-1 min-w-0 p-4 overflow-y-auto bg-slate-50/60">
             {category === '3d' && (
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {SHAPE_3D_OPTIONS.map((opt) => {
@@ -928,16 +928,16 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-14 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-14 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <Shape3DPreview type={opt.id} view={activeShape3DView} size={48} />
                       </div>
                       <div>
                         <div className="text-xs font-semibold">{opt.label}</div>
-                        <div className="text-[10px] text-slate-400 line-clamp-2 mt-0.5">{SHAPE3D_DESC[opt.id]}</div>
+                        <div className="text-[10px] text-slate-500 line-clamp-2 mt-0.5">{SHAPE3D_DESC[opt.id]}</div>
                       </div>
                     </button>
                   );
@@ -957,11 +957,11 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2.5 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-28 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-28 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <AxisPreview config={{ ...activeAxisConfig, mode }} width={180} height={106} />
                       </div>
                       <div>
@@ -969,9 +969,9 @@ export const ShapesLibraryModal: React.FC = () => {
                           <span className="text-sm font-semibold">
                             {mode === 'xy' ? 'Hệ trục tọa độ XY (2D)' : 'Hệ trục tọa độ Oxyz (3D)'}
                           </span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">Kéo khung</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">Kéo khung</span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-1">
+                        <div className="text-[11px] text-slate-500 mt-1">
                           {mode === 'xy'
                             ? 'Vẽ đồ thị hàm số, chuyển động x–t, v–t với Min/Max, vạch chia mảnh và đơn vị ở đầu trục.'
                             : 'Hỗ trợ 3 kiểu chiếu 3D (SGK Oxyz, Isometric 120°, Oy lên) kèm tuỳ chỉnh từng trục.'}
@@ -990,18 +990,18 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2.5 transition-all cursor-pointer lg:col-span-2 ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-24 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-24 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <PhysicsPreview config={{ ...activePhysicsConfig, kind: 'curve_preset' }} width={200} height={86} />
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold">{info.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">{info.mode}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">{info.mode}</span>
                       </div>
-                      <div className="text-[11px] text-slate-400">{info.short}</div>
+                      <div className="text-[11px] text-slate-500">{info.short}</div>
                     </button>
                   );
                 })()}
@@ -1020,20 +1020,20 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-20 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-20 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <WavePreview type={wt} cycles={waveCycles} width={180} height={68} />
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold">
                           {wt === 'sin' ? 'Sóng hình Sin' : 'Sóng hình Cos'}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">Kéo khung</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700">Kéo khung</span>
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-500">
                         {wt === 'sin'
                           ? 'Xuất phát từ vị trí cân bằng; tuỳ chọn số bước sóng (0.25–20).'
                           : 'Xuất phát từ biên dương (chuẩn SGK dao động điều hoà).'}
@@ -1066,11 +1066,11 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-24 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-24 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <PhysicsPreview
                           config={{ ...activePhysicsConfig, kind }}
                           width={kind === 'phasor' || kind === 'simple_pendulum' ? 110 : 180}
@@ -1079,9 +1079,9 @@ export const ShapesLibraryModal: React.FC = () => {
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold">{info.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">{info.mode}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 shrink-0">{info.mode}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400">{info.short}</p>
+                      <p className="text-[11px] text-slate-500">{info.short}</p>
                     </button>
                   );
                 })}
@@ -1101,18 +1101,18 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-20 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-20 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <PhysicsPreview config={{ ...activePhysicsConfig, kind }} width={140} height={74} />
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold">{info.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">{info.mode}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 shrink-0">{info.mode}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400">{info.short}</p>
+                      <p className="text-[11px] text-slate-500">{info.short}</p>
                     </button>
                   );
                 })}
@@ -1122,7 +1122,7 @@ export const ShapesLibraryModal: React.FC = () => {
             {category === 'elec' && (
               <div className="space-y-4">
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
                     23 linh kiện mạch điện chuẩn SGK Việt Nam
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1136,11 +1136,11 @@ export const ShapesLibraryModal: React.FC = () => {
                           onDoubleClick={() => applyItemAndClose(item)}
                           className={`p-2.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
                             active
-                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                              ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                           }`}
                         >
-                          <div className="h-12 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                          <div className="h-12 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                             <PhysicsPreview
                               config={{ ...activePhysicsConfig, kind: 'circuit', circuitType: comp.id, circuitLabelPos: 'none' }}
                               width={110}
@@ -1156,7 +1156,7 @@ export const ShapesLibraryModal: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
                     Vectơ từ trường / Dòng điện vuông góc mặt phẳng
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1170,18 +1170,18 @@ export const ShapesLibraryModal: React.FC = () => {
                           onDoubleClick={() => applyItemAndClose(item)}
                           className={`p-3 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
                             active
-                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                              ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                           }`}
                         >
-                          <div className="w-14 h-12 rounded-lg bg-slate-900/80 flex items-center justify-center text-2xl text-blue-300 shrink-0">
+                          <div className="w-14 h-12 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-2xl text-blue-700 shrink-0">
                             {dir === 'in' ? '⊗' : '⊙'}
                           </div>
                           <div>
                             <div className="text-xs font-semibold">
                               {dir === 'in' ? 'Đi vào mặt phẳng' : 'Đi ra mặt phẳng'}
                             </div>
-                            <div className="text-[10px] text-slate-400 mt-0.5">Đơn lẻ (click) hoặc lưới M×N</div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">Đơn lẻ (click) hoặc lưới M×N</div>
                           </div>
                         </button>
                       );
@@ -1190,7 +1190,7 @@ export const ShapesLibraryModal: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
                     Điện trường &amp; Từ trường (Lớp 11 – 12)
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1205,11 +1205,11 @@ export const ShapesLibraryModal: React.FC = () => {
                           onDoubleClick={() => applyItemAndClose(item)}
                           className={`p-3 rounded-xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ${
                             active
-                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                              ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                           }`}
                         >
-                          <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                          <div className="h-16 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                             <PhysicsPreview config={{ ...activePhysicsConfig, kind }} width={130} height={62} />
                           </div>
                           <div className="text-[11px] font-semibold truncate">{info.name}</div>
@@ -1234,18 +1234,18 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-24 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-24 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <PhysicsPreview config={{ ...activePhysicsConfig, kind }} width={150} height={86} />
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold">{info.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">{info.mode}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 shrink-0">{info.mode}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400">{info.short}</p>
+                      <p className="text-[11px] text-slate-500">{info.short}</p>
                     </button>
                   );
                 })}
@@ -1265,18 +1265,18 @@ export const ShapesLibraryModal: React.FC = () => {
                       onDoubleClick={() => applyItemAndClose(item)}
                       className={`p-3.5 rounded-xl border text-left flex flex-col gap-2 transition-all cursor-pointer ${
                         active
-                          ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                          : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                          ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                          : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                       }`}
                     >
-                      <div className="h-24 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                      <div className="h-24 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                         <PhysicsPreview config={{ ...activePhysicsConfig, kind }} width={160} height={86} />
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold">{info.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">{info.mode}</span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 shrink-0">{info.mode}</span>
                       </div>
-                      <p className="text-[11px] text-slate-400">{info.short}</p>
+                      <p className="text-[11px] text-slate-500">{info.short}</p>
                     </button>
                   );
                 })}
@@ -1285,7 +1285,7 @@ export const ShapesLibraryModal: React.FC = () => {
             {category === 'people_vehicles' && (
               <div className="space-y-4">
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
                     Hình người vận động (dạng stick — 14 tư thế)
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1299,11 +1299,11 @@ export const ShapesLibraryModal: React.FC = () => {
                           onDoubleClick={() => applyItemAndClose(item)}
                           className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
                             active
-                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                              ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                           }`}
                         >
-                          <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                          <div className="h-16 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                             <PhysicsPreview
                               config={{ ...activePhysicsConfig, kind: 'stick_figure', stickPose: pose.id }}
                               width={
@@ -1327,7 +1327,7 @@ export const ShapesLibraryModal: React.FC = () => {
                 </div>
 
                 <div>
-                  <div className="text-xs font-semibold text-slate-300 mb-2">
+                  <div className="text-xs font-semibold text-slate-600 mb-2">
                     Ô tô &amp; Phương tiện cơ giới / Tàu thuyền (9 loại)
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
@@ -1341,11 +1341,11 @@ export const ShapesLibraryModal: React.FC = () => {
                           onDoubleClick={() => applyItemAndClose(item)}
                           className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
                             active
-                              ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                              : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                              ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                              : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                           }`}
                         >
-                          <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                          <div className="h-16 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                             <PhysicsPreview
                               config={{ ...activePhysicsConfig, kind: 'vehicle', vehicleType: vt.id }}
                               width={120}
@@ -1372,7 +1372,7 @@ export const ShapesLibraryModal: React.FC = () => {
                   ] as const
                 ).map((group) => (
                   <div key={group.title}>
-                    <div className="text-xs font-semibold text-slate-300 mb-2">{group.title}</div>
+                    <div className="text-xs font-semibold text-slate-600 mb-2">{group.title}</div>
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                       {group.items.map((sc) => {
                         const item: SelectedItem = { group: 'physics', id: 'scenery', sceneryVariant: sc.id };
@@ -1384,11 +1384,11 @@ export const ShapesLibraryModal: React.FC = () => {
                             onDoubleClick={() => applyItemAndClose(item)}
                             className={`p-2.5 rounded-xl border text-center flex flex-col gap-1.5 transition-all cursor-pointer ${
                               active
-                                ? 'bg-blue-600/20 border-blue-500 ring-1 ring-blue-500/50 text-white'
-                                : 'bg-slate-800/70 border-slate-700/80 hover:border-slate-500 text-slate-200'
+                                ? 'bg-blue-50/80 border-blue-500 ring-1 ring-blue-500/30 text-slate-900'
+                                : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'
                             }`}
                           >
-                            <div className="h-16 rounded-lg bg-slate-900/80 flex items-center justify-center text-blue-300">
+                            <div className="h-16 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center text-blue-700">
                               <PhysicsPreview
                                 config={{ ...activePhysicsConfig, kind: 'scenery', sceneryVariant: sc.id }}
                                 width={66}
@@ -1408,10 +1408,10 @@ export const ShapesLibraryModal: React.FC = () => {
           </div>
 
           {/* Right: Live Preview + Vietnamese Explanation + Customization */}
-          <aside className="w-80 shrink-0 border-l border-slate-700/80 bg-slate-900 flex flex-col min-h-0">
+          <aside className="w-80 shrink-0 border-l border-slate-200 bg-white flex flex-col min-h-0">
             <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
               {/* Large Live Preview */}
-              <div className="h-32 rounded-xl bg-slate-950 border border-slate-700/80 flex items-center justify-center text-blue-300 p-2">
+              <div className="h-32 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-blue-700 p-2">
                 {selected.group === 'shape3d' && (
                   <Shape3DPreview type={selected.id} view={activeShape3DView} size={104} />
                 )}
@@ -1450,27 +1450,27 @@ export const ShapesLibraryModal: React.FC = () => {
               {/* Title + Interaction Badge */}
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-white leading-snug">{detailMeta.title}</h3>
-                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-blue-600/20 text-blue-300 border border-blue-500/30">
+                  <h3 className="text-sm font-semibold text-slate-900 leading-snug">{detailMeta.title}</h3>
+                  <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
                     {detailMeta.mode}
                   </span>
                 </div>
               </div>
 
               {/* Detailed Vietnamese Explanation */}
-              <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/60 text-[11px] leading-relaxed">
+              <div className="space-y-2 p-2.5 rounded-xl bg-white border border-slate-200 text-[11px] leading-relaxed">
                 <div className="flex gap-2">
-                  <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />
+                  <Info className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-slate-200">Công dụng: </span>
-                    <span className="text-slate-300">{detailMeta.usage}</span>
+                    <span className="font-semibold text-slate-800">Công dụng: </span>
+                    <span className="text-slate-600">{detailMeta.usage}</span>
                   </div>
                 </div>
-                <div className="flex gap-2 pt-1.5 border-t border-slate-700/60">
-                  <MousePointerClick className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                <div className="flex gap-2 pt-1.5 border-t border-slate-200">
+                  <MousePointerClick className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold text-slate-200">Cách vẽ: </span>
-                    <span className="text-slate-300">{detailMeta.howTo}</span>
+                    <span className="font-semibold text-slate-800">Cách vẽ: </span>
+                    <span className="text-slate-600">{detailMeta.howTo}</span>
                   </div>
                 </div>
               </div>
@@ -1478,8 +1478,8 @@ export const ShapesLibraryModal: React.FC = () => {
               {/* Customization Controls */}
               <div className="space-y-2.5 text-xs">
                 {selected.group === 'shape3d' && (
-                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70">
-                    <div className="text-[11px] font-semibold text-slate-300">Góc nhìn 3D</div>
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] font-semibold text-slate-600">Góc nhìn 3D</div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {SHAPE_3D_VIEWS.map((v) => (
                         <button
@@ -1488,8 +1488,8 @@ export const ShapesLibraryModal: React.FC = () => {
                           onClick={() => setActiveShape3DView(v.id)}
                           className={`p-1.5 rounded-lg flex flex-col items-center gap-1 border transition-colors cursor-pointer ${
                             activeShape3DView === v.id
-                              ? 'bg-blue-600/30 border-blue-500 text-white'
-                              : 'bg-slate-900/70 border-slate-700 text-slate-300 hover:border-slate-500'
+                              ? 'bg-blue-50 border-blue-500 text-blue-700'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'
                           }`}
                         >
                           <Shape3DPreview type={selected.id} view={v.id} size={34} />
@@ -1501,8 +1501,8 @@ export const ShapesLibraryModal: React.FC = () => {
                 )}
 
                 {selected.group === 'axis' && (
-                  <div className="space-y-2.5 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70">
-                    <div className="text-[11px] font-semibold text-slate-300">Tuỳ biến hệ trục</div>
+                  <div className="space-y-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[11px] font-semibold text-slate-600">Tuỳ biến hệ trục</div>
                     {selected.id === 'xyz' && (
                       <div className="grid grid-cols-3 gap-1">
                         {XYZ_STYLE_OPTIONS.map((st) => (
@@ -1511,7 +1511,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             title={st.desc}
                             onClick={() => setActiveAxisConfig({ xyzStyle: st.id })}
                             className={`px-1 py-1 rounded text-[10px] font-medium cursor-pointer ${
-                              activeAxisConfig.xyzStyle === st.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              activeAxisConfig.xyzStyle === st.id ? 'bg-blue-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                             }`}
                           >
                             {st.label}
@@ -1519,7 +1519,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         ))}
                       </div>
                     )}
-                    <label className="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer">
+                    <label className="flex items-center justify-between text-[11px] text-slate-600 cursor-pointer">
                       <span>Hiện số trên vạch chia</span>
                       <input
                         type="checkbox"
@@ -1529,7 +1529,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       />
                     </label>
                     <div className="space-y-1.5">
-                      <div className="grid grid-cols-[18px_1fr_1fr_1.2fr] gap-1 text-[10px] text-slate-400">
+                      <div className="grid grid-cols-[18px_1fr_1fr_1.2fr] gap-1 text-[10px] text-slate-500">
                         <span />
                         <span>Min</span>
                         <span>Max</span>
@@ -1541,7 +1541,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         const unitKey = `unit${axis}` as 'unitX' | 'unitY' | 'unitZ';
                         return (
                           <div key={axis} className="grid grid-cols-[18px_1fr_1fr_1.2fr] gap-1 items-center text-[11px]">
-                            <span className="font-semibold text-slate-300">{axis}</span>
+                            <span className="font-semibold text-slate-600">{axis}</span>
                             <input
                               type="number"
                               min={-15}
@@ -1551,7 +1551,7 @@ export const ShapesLibraryModal: React.FC = () => {
                                 const val = parseInt(e.target.value, 10);
                                 if (!Number.isNaN(val)) setActiveAxisConfig({ [minKey]: Math.min(0, Math.max(-15, val)) });
                               }}
-                              className="w-full px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                              className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                             />
                             <input
                               type="number"
@@ -1562,14 +1562,14 @@ export const ShapesLibraryModal: React.FC = () => {
                                 const val = parseInt(e.target.value, 10);
                                 if (!Number.isNaN(val)) setActiveAxisConfig({ [maxKey]: Math.min(15, Math.max(0, val)) });
                               }}
-                              className="w-full px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                              className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                             />
                             <input
                               type="text"
                               value={activeAxisConfig[unitKey]}
                               onChange={(e) => setActiveAxisConfig({ [unitKey]: e.target.value })}
                               placeholder="cm, s..."
-                              className="w-full px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                              className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                             />
                           </div>
                         );
@@ -1579,9 +1579,9 @@ export const ShapesLibraryModal: React.FC = () => {
                 )}
 
                 {selected.group === 'wave' && selected.id !== 'standing' && (
-                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70">
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                     <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="text-slate-300 font-semibold">Số bước sóng</span>
+                      <span className="text-slate-600 font-semibold">Số bước sóng</span>
                       <input
                         type="number"
                         min={0.25}
@@ -1592,7 +1592,7 @@ export const ShapesLibraryModal: React.FC = () => {
                           const val = parseFloat(e.target.value);
                           if (!Number.isNaN(val)) setWaveCycles(val);
                         }}
-                        className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                        className="w-16 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                       />
                     </div>
                     <div className="flex gap-1">
@@ -1601,7 +1601,7 @@ export const ShapesLibraryModal: React.FC = () => {
                           key={p}
                           onClick={() => setWaveCycles(p)}
                           className={`flex-1 py-1 rounded text-[11px] cursor-pointer ${
-                            waveCycles === p ? 'bg-blue-600 text-white font-medium' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                            waveCycles === p ? 'bg-blue-600 text-white font-medium' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
                           }`}
                         >
                           {p}
@@ -1612,23 +1612,23 @@ export const ShapesLibraryModal: React.FC = () => {
                 )}
 
                 {selected.group === 'wave' && selected.id === 'standing' && (
-                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70 text-[11px]">
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
                     <div className="grid grid-cols-2 gap-1">
                       <button
                         onClick={() => setActivePhysicsConfig({ standingEnds: 'fixed_fixed' })}
-                        className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingEnds === 'fixed_fixed' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                        className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingEnds === 'fixed_fixed' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                       >
                         Nút – Nút
                       </button>
                       <button
                         onClick={() => setActivePhysicsConfig({ standingEnds: 'fixed_free' })}
-                        className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingEnds === 'fixed_free' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                        className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingEnds === 'fixed_free' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                       >
                         Nút – Bụng
                       </button>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-400">Số bó sóng (k)</span>
+                      <span className="text-slate-500">Số bó sóng (k)</span>
                       <input
                         type="number"
                         min={1}
@@ -1638,7 +1638,7 @@ export const ShapesLibraryModal: React.FC = () => {
                           const v = parseInt(e.target.value, 10);
                           if (!Number.isNaN(v)) setActivePhysicsConfig({ standingLoops: Math.min(10, Math.max(1, v)) });
                         }}
-                        className="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                        className="w-14 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                       />
                     </div>
                     <div className="flex gap-1">
@@ -1646,7 +1646,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         <button
                           key={k}
                           onClick={() => setActivePhysicsConfig({ standingLoops: k })}
-                          className={`flex-1 py-0.5 rounded cursor-pointer ${activePhysicsConfig.standingLoops === k ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                          className={`flex-1 py-0.5 rounded cursor-pointer ${activePhysicsConfig.standingLoops === k ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                         >
                           {k}
                         </button>
@@ -1667,7 +1667,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         <button
                           key={st.id}
                           onClick={() => setActivePhysicsConfig({ standingSecondary: st.id })}
-                          className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingSecondary === st.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                          className={`py-1 rounded cursor-pointer ${activePhysicsConfig.standingSecondary === st.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                         >
                           {st.label}
                         </button>
@@ -1677,8 +1677,8 @@ export const ShapesLibraryModal: React.FC = () => {
                 )}
 
                 {selected.group === 'physics' && (
-                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/70 text-[11px]">
-                    <div className="text-[11px] font-semibold text-slate-300">Tuỳ biến</div>
+                  <div className="space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
+                    <div className="text-[11px] font-semibold text-slate-600">Tuỳ biến</div>
 
                     {selected.id === 'angle' && (
                       <>
@@ -1687,7 +1687,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             <button
                               key={opt.id}
                               onClick={() => setActivePhysicsConfig({ angleStyle: opt.id })}
-                              className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleStyle === opt.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                              className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleStyle === opt.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                             >
                               {opt.label}
                             </button>
@@ -1698,7 +1698,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             <button
                               key={lbl || 'none'}
                               onClick={() => setActivePhysicsConfig({ angleLabel: lbl })}
-                              className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleLabel === lbl ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                              className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleLabel === lbl ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                             >
                               {lbl || 'Ẩn'}
                             </button>
@@ -1709,7 +1709,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             value={activePhysicsConfig.angleLabel}
                             onChange={(e) => setActivePhysicsConfig({ angleLabel: e.target.value })}
                             placeholder="Khác"
-                            className="w-12 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-[10px] text-center outline-none"
+                            className="w-12 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-[10px] text-center outline-none"
                           />
                         </div>
                         <div className="grid grid-cols-3 gap-1">
@@ -1717,7 +1717,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             <button
                               key={sz}
                               onClick={() => setActivePhysicsConfig({ angleRadius: sz })}
-                              className={`py-0.5 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleRadius === sz ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                              className={`py-0.5 rounded text-[10px] cursor-pointer ${activePhysicsConfig.angleRadius === sz ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                             >
                               R {sz === 'sm' ? 'nhỏ' : sz === 'md' ? 'vừa' : 'lớn'}
                             </button>
@@ -1729,11 +1729,11 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'spring' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ springStyle: 'zigzag' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.springStyle === 'zigzag' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ziczac SGK</button>
-                          <button onClick={() => setActivePhysicsConfig({ springStyle: 'helix' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.springStyle === 'helix' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Xoắn ốc 3D</button>
+                          <button onClick={() => setActivePhysicsConfig({ springStyle: 'zigzag' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.springStyle === 'zigzag' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ziczac SGK</button>
+                          <button onClick={() => setActivePhysicsConfig({ springStyle: 'helix' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.springStyle === 'helix' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Xoắn ốc 3D</button>
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-400">Số vòng (4–16)</span>
+                          <span className="text-slate-500">Số vòng (4–16)</span>
                           <input
                             type="number"
                             min={4}
@@ -1743,12 +1743,12 @@ export const ShapesLibraryModal: React.FC = () => {
                               const v = parseInt(e.target.value, 10);
                               if (!Number.isNaN(v)) setActivePhysicsConfig({ springTurns: Math.min(16, Math.max(4, v)) });
                             }}
-                            className="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                            className="w-14 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                           />
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {(['sm', 'md', 'lg'] as const).map((sz) => (
-                            <button key={sz} onClick={() => setActivePhysicsConfig({ springWidth: sz })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.springWidth === sz ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={sz} onClick={() => setActivePhysicsConfig({ springWidth: sz })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.springWidth === sz ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {sz === 'sm' ? 'Hẹp' : sz === 'md' ? 'Vừa' : 'Rộng'}
                             </button>
                           ))}
@@ -1763,12 +1763,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'support' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ supportFlip: !activePhysicsConfig.supportFlip })} className="py-1 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer">⇄ Đảo mặt gạch</button>
-                          <button onClick={() => setActivePhysicsConfig({ supportAngle: activePhysicsConfig.supportAngle === 45 ? -45 : 45 })} className="py-1 rounded bg-slate-700 hover:bg-slate-600 cursor-pointer">Góc {activePhysicsConfig.supportAngle}°</button>
+                          <button onClick={() => setActivePhysicsConfig({ supportFlip: !activePhysicsConfig.supportFlip })} className="py-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">⇄ Đảo mặt gạch</button>
+                          <button onClick={() => setActivePhysicsConfig({ supportAngle: activePhysicsConfig.supportAngle === 45 ? -45 : 45 })} className="py-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">Góc {activePhysicsConfig.supportAngle}°</button>
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {(['sparse', 'normal', 'dense'] as const).map((d) => (
-                            <button key={d} onClick={() => setActivePhysicsConfig({ supportDensity: d })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.supportDensity === d ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={d} onClick={() => setActivePhysicsConfig({ supportDensity: d })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.supportDensity === d ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {d === 'sparse' ? 'Thưa' : d === 'normal' ? 'Vừa' : 'Dày'}
                             </button>
                           ))}
@@ -1780,7 +1780,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'fixed', label: 'Cố định' }, { id: 'movable', label: 'Động' }, { id: 'wheel', label: 'Bánh xe' }] as const).map((pt) => (
-                            <button key={pt.id} onClick={() => setActivePhysicsConfig({ pulleyType: pt.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pulleyType === pt.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={pt.id} onClick={() => setActivePhysicsConfig({ pulleyType: pt.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pulleyType === pt.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {pt.label}
                             </button>
                           ))}
@@ -1791,7 +1791,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             <span>Hiện 2 dây thả</span>
                           </label>
                           {activePhysicsConfig.pulleyType === 'fixed' && (
-                            <button onClick={() => setActivePhysicsConfig({ pulleyMount: activePhysicsConfig.pulleyMount === 'ceiling' ? 'hook' : 'ceiling' })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ pulleyMount: activePhysicsConfig.pulleyMount === 'ceiling' ? 'hook' : 'ceiling' })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               {activePhysicsConfig.pulleyMount === 'ceiling' ? 'Trần gạch' : 'Móc đơn'}
                             </button>
                           )}
@@ -1802,8 +1802,8 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'inclined_plane' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ inclineDir: 'right' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.inclineDir === 'right' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Dốc phải ◣</button>
-                          <button onClick={() => setActivePhysicsConfig({ inclineDir: 'left' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.inclineDir === 'left' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Dốc trái ◢</button>
+                          <button onClick={() => setActivePhysicsConfig({ inclineDir: 'right' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.inclineDir === 'right' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Dốc phải ◣</button>
+                          <button onClick={() => setActivePhysicsConfig({ inclineDir: 'left' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.inclineDir === 'left' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Dốc trái ◢</button>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.inclineAngle} onChange={(e) => setActivePhysicsConfig({ inclineAngle: e.target.checked })} className="accent-blue-500" /><span>Góc α</span></label>
@@ -1818,42 +1818,42 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="flex flex-wrap gap-1.5">
                           {((selected.circuitType || activePhysicsConfig.circuitType) === 'resistor' || (selected.circuitType || activePhysicsConfig.circuitType) === 'rheostat') && (
-                            <button onClick={() => setActivePhysicsConfig({ resistorStd: activePhysicsConfig.resistorStd === 'iec' ? 'ieee' : 'iec' })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ resistorStd: activePhysicsConfig.resistorStd === 'iec' ? 'ieee' : 'iec' })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               Chuẩn: {activePhysicsConfig.resistorStd === 'iec' ? 'SGK (Hộp)' : 'IEEE (Ziczac)'}
                             </button>
                           )}
                           {(selected.circuitType || activePhysicsConfig.circuitType) === 'switch' && (
-                            <button onClick={() => setActivePhysicsConfig({ switchClosed: !activePhysicsConfig.switchClosed })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ switchClosed: !activePhysicsConfig.switchClosed })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               Trạng thái: {activePhysicsConfig.switchClosed ? 'Đóng' : 'Mở'}
                             </button>
                           )}
                           {(selected.circuitType || activePhysicsConfig.circuitType) === 'switch_2way' && (
-                            <button onClick={() => setActivePhysicsConfig({ switchClosed: !activePhysicsConfig.switchClosed })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ switchClosed: !activePhysicsConfig.switchClosed })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               Chốt gạt: {activePhysicsConfig.switchClosed ? 'Chốt 2' : 'Chốt 1'}
                             </button>
                           )}
                           {(selected.circuitType || activePhysicsConfig.circuitType) === 'dc_source' && (
-                            <button onClick={() => setActivePhysicsConfig({ dcCells: activePhysicsConfig.dcCells === 1 ? 2 : 1 })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ dcCells: activePhysicsConfig.dcCells === 1 ? 2 : 1 })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               {activePhysicsConfig.dcCells === 1 ? '1 pin' : 'Bộ 2 pin'}
                             </button>
                           )}
                           {(selected.circuitType || activePhysicsConfig.circuitType) === 'inductor' && (
-                            <button onClick={() => setActivePhysicsConfig({ inductorCore: !activePhysicsConfig.inductorCore })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ inductorCore: !activePhysicsConfig.inductorCore })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               {activePhysicsConfig.inductorCore ? 'Có lõi sắt từ' : 'Không lõi sắt'}
                             </button>
                           )}
                           {(selected.circuitType || activePhysicsConfig.circuitType) === 'diode' && (
-                            <button onClick={() => setActivePhysicsConfig({ diodeLed: !activePhysicsConfig.diodeLed })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                            <button onClick={() => setActivePhysicsConfig({ diodeLed: !activePhysicsConfig.diodeLed })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                               {activePhysicsConfig.diodeLed ? 'Đi-ốt LED' : 'Đi-ốt thường'}
                             </button>
                           )}
-                          <button onClick={() => setActivePhysicsConfig({ circuitFlip: !activePhysicsConfig.circuitFlip })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                          <button onClick={() => setActivePhysicsConfig({ circuitFlip: !activePhysicsConfig.circuitFlip })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                             ⇄ Đảo cực
                           </button>
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {(['top', 'bottom', 'none'] as const).map((pos) => (
-                            <button key={pos} onClick={() => setActivePhysicsConfig({ circuitLabelPos: pos })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.circuitLabelPos === pos ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={pos} onClick={() => setActivePhysicsConfig({ circuitLabelPos: pos })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.circuitLabelPos === pos ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               Nhãn: {pos === 'top' ? 'Trên' : pos === 'bottom' ? 'Dưới' : 'Ẩn'}
                             </button>
                           ))}
@@ -1864,18 +1864,18 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'bfield' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ bfieldMode: 'single' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.bfieldMode === 'single' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Đơn lẻ (Click)</button>
-                          <button onClick={() => setActivePhysicsConfig({ bfieldMode: 'grid' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.bfieldMode === 'grid' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Lưới M×N (Khung)</button>
+                          <button onClick={() => setActivePhysicsConfig({ bfieldMode: 'single' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.bfieldMode === 'single' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Đơn lẻ (Click)</button>
+                          <button onClick={() => setActivePhysicsConfig({ bfieldMode: 'grid' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.bfieldMode === 'grid' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Lưới M×N (Khung)</button>
                         </div>
                         {activePhysicsConfig.bfieldMode === 'grid' && (
                           <div className="flex items-center justify-between gap-2">
                             <label className="flex items-center gap-1">
                               <span>Hàng</span>
-                              <input type="number" min={1} max={8} value={activePhysicsConfig.bfieldRows} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ bfieldRows: Math.min(8, Math.max(1, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                              <input type="number" min={1} max={8} value={activePhysicsConfig.bfieldRows} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ bfieldRows: Math.min(8, Math.max(1, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none" />
                             </label>
                             <label className="flex items-center gap-1">
                               <span>Cột</span>
-                              <input type="number" min={1} max={8} value={activePhysicsConfig.bfieldCols} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ bfieldCols: Math.min(8, Math.max(1, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                              <input type="number" min={1} max={8} value={activePhysicsConfig.bfieldCols} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ bfieldCols: Math.min(8, Math.max(1, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none" />
                             </label>
                             <label className="flex items-center gap-1 cursor-pointer">
                               <input type="checkbox" checked={activePhysicsConfig.bfieldBorder} onChange={(e) => setActivePhysicsConfig({ bfieldBorder: e.target.checked })} className="accent-blue-500" />
@@ -1889,12 +1889,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'lens' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ lensType: 'converging' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.lensType === 'converging' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Hội tụ</button>
-                          <button onClick={() => setActivePhysicsConfig({ lensType: 'diverging' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.lensType === 'diverging' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Phân kỳ</button>
+                          <button onClick={() => setActivePhysicsConfig({ lensType: 'converging' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.lensType === 'converging' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Hội tụ</button>
+                          <button onClick={() => setActivePhysicsConfig({ lensType: 'diverging' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.lensType === 'diverging' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Phân kỳ</button>
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {(['none', 'f', '2f'] as const).map((fc) => (
-                            <button key={fc} onClick={() => setActivePhysicsConfig({ lensFoci: fc })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.lensFoci === fc ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={fc} onClick={() => setActivePhysicsConfig({ lensFoci: fc })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.lensFoci === fc ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {fc === 'none' ? 'Ẩn F' : fc === 'f' ? "F, F'" : "2F, 2F'"}
                             </button>
                           ))}
@@ -1902,7 +1902,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.lensAxis} onChange={(e) => setActivePhysicsConfig({ lensAxis: e.target.checked })} className="accent-blue-500" /><span>Trục chính</span></label>
                           <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.lensLabels} onChange={(e) => setActivePhysicsConfig({ lensLabels: e.target.checked })} className="accent-blue-500" /><span>Nhãn O,F</span></label>
-                          <button onClick={() => setActivePhysicsConfig({ lensFocalRatio: activePhysicsConfig.lensFocalRatio === 'sm' ? 'md' : activePhysicsConfig.lensFocalRatio === 'md' ? 'lg' : 'sm' })} className="px-1.5 py-0.5 rounded bg-slate-700 cursor-pointer">
+                          <button onClick={() => setActivePhysicsConfig({ lensFocalRatio: activePhysicsConfig.lensFocalRatio === 'sm' ? 'md' : activePhysicsConfig.lensFocalRatio === 'md' ? 'lg' : 'sm' })} className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                             f: {activePhysicsConfig.lensFocalRatio === 'sm' ? 'ngắn' : activePhysicsConfig.lensFocalRatio === 'md' ? 'vừa' : 'dài'}
                           </button>
                         </div>
@@ -1913,17 +1913,17 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'plane', label: 'Phẳng' }, { id: 'concave', label: 'Cầu lõm' }, { id: 'convex', label: 'Cầu lồi' }] as const).map((mt) => (
-                            <button key={mt.id} onClick={() => setActivePhysicsConfig({ mirrorType: mt.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.mirrorType === mt.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={mt.id} onClick={() => setActivePhysicsConfig({ mirrorType: mt.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.mirrorType === mt.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {mt.label}
                             </button>
                           ))}
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <button onClick={() => setActivePhysicsConfig({ mirrorFlip: !activePhysicsConfig.mirrorFlip })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">⇄ Đảo mặt</button>
+                          <button onClick={() => setActivePhysicsConfig({ mirrorFlip: !activePhysicsConfig.mirrorFlip })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⇄ Đảo mặt</button>
                           {activePhysicsConfig.mirrorType !== 'plane' && (
                             <div className="flex items-center gap-1">
                               {(['low', 'med', 'high'] as const).map((cv) => (
-                                <button key={cv} onClick={() => setActivePhysicsConfig({ mirrorCurve: cv })} className={`px-1.5 py-0.5 rounded cursor-pointer ${activePhysicsConfig.mirrorCurve === cv ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                                <button key={cv} onClick={() => setActivePhysicsConfig({ mirrorCurve: cv })} className={`px-1.5 py-0.5 rounded cursor-pointer ${activePhysicsConfig.mirrorCurve === cv ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                                   {cv === 'low' ? 'Ít' : cv === 'med' ? 'Vừa' : 'Cong'}
                                 </button>
                               ))}
@@ -1941,7 +1941,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'equilateral', label: 'Đều 60°' }, { id: 'right_iso', label: 'Vuông cân' }, { id: 'free', label: 'Tự do' }] as const).map((ps) => (
-                            <button key={ps.id} onClick={() => setActivePhysicsConfig({ prismShape: ps.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.prismShape === ps.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={ps.id} onClick={() => setActivePhysicsConfig({ prismShape: ps.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.prismShape === ps.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {ps.label}
                             </button>
                           ))}
@@ -1957,16 +1957,16 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {(['ox', 'oxy', 'none'] as const).map((ax) => (
-                            <button key={ax} onClick={() => setActivePhysicsConfig({ phasorAxes: ax })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorAxes === ax ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={ax} onClick={() => setActivePhysicsConfig({ phasorAxes: ax })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorAxes === ax ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {ax === 'ox' ? 'Trục Ox' : ax === 'oxy' ? 'Ox, Oy' : 'Ẩn trục'}
                             </button>
                           ))}
                         </div>
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400">Ký hiệu biên:</span>
+                          <span className="text-slate-500">Ký hiệu biên:</span>
                           <div className="flex gap-1">
                             {(['A', 'U0', 'I0', 'x'] as const).map((sym) => (
-                              <button key={sym} onClick={() => setActivePhysicsConfig({ phasorAmpSymbol: sym })} className={`px-1.5 py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorAmpSymbol === sym ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                              <button key={sym} onClick={() => setActivePhysicsConfig({ phasorAmpSymbol: sym })} className={`px-1.5 py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorAmpSymbol === sym ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                                 {sym === 'U0' ? 'U₀' : sym === 'I0' ? 'I₀' : sym}
                               </button>
                             ))}
@@ -1974,7 +1974,7 @@ export const ShapesLibraryModal: React.FC = () => {
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {([0, 1, 2] as const).map((cnt) => (
-                            <button key={cnt} onClick={() => setActivePhysicsConfig({ phasorVectorCount: cnt })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorVectorCount === cnt ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={cnt} onClick={() => setActivePhysicsConfig({ phasorVectorCount: cnt })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.phasorVectorCount === cnt ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {cnt} vectơ
                             </button>
                           ))}
@@ -1982,12 +1982,12 @@ export const ShapesLibraryModal: React.FC = () => {
                         {activePhysicsConfig.phasorVectorCount >= 1 && (
                           <div className="space-y-1">
                             <div className="flex items-center justify-between">
-                              <span className="text-slate-400">Góc pha φ₁ (°)</span>
-                              <input type="number" value={activePhysicsConfig.phasorAngle1} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ phasorAngle1: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none" />
+                              <span className="text-slate-500">Góc pha φ₁ (°)</span>
+                              <input type="number" value={activePhysicsConfig.phasorAngle1} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ phasorAngle1: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none" />
                             </div>
                             <div className="flex flex-wrap gap-0.5">
                               {PHASOR_ANGLE_PRESETS.map((deg) => (
-                                <button key={deg} onClick={() => setActivePhysicsConfig({ phasorAngle1: deg })} className={`px-1.5 py-0.5 rounded text-[9px] cursor-pointer ${activePhysicsConfig.phasorAngle1 === deg ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                                <button key={deg} onClick={() => setActivePhysicsConfig({ phasorAngle1: deg })} className={`px-1.5 py-0.5 rounded text-[9px] cursor-pointer ${activePhysicsConfig.phasorAngle1 === deg ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                                   {deg}°
                                 </button>
                               ))}
@@ -1996,8 +1996,8 @@ export const ShapesLibraryModal: React.FC = () => {
                         )}
                         {activePhysicsConfig.phasorVectorCount === 2 && (
                           <div className="flex items-center justify-between">
-                            <span className="text-slate-400">Góc pha φ₂ (°)</span>
-                            <input type="number" value={activePhysicsConfig.phasorAngle2} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ phasorAngle2: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none" />
+                            <span className="text-slate-500">Góc pha φ₂ (°)</span>
+                            <input type="number" value={activePhysicsConfig.phasorAngle2} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ phasorAngle2: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none" />
                           </div>
                         )}
                         <div className="grid grid-cols-2 gap-1 text-[10px]">
@@ -2012,7 +2012,7 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'simple_pendulum' && (
                       <>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-400">Góc lệch α (°)</span>
+                          <span className="text-slate-500">Góc lệch α (°)</span>
                           <input
                             type="number"
                             min={-65}
@@ -2022,7 +2022,7 @@ export const ShapesLibraryModal: React.FC = () => {
                               const v = parseInt(e.target.value, 10);
                               if (!Number.isNaN(v)) setActivePhysicsConfig({ pendulumAngle: Math.max(-65, Math.min(65, v)) });
                             }}
-                            className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none"
+                            className="w-16 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none"
                           />
                         </div>
                         <div className="flex gap-1">
@@ -2031,7 +2031,7 @@ export const ShapesLibraryModal: React.FC = () => {
                               key={deg}
                               onClick={() => setActivePhysicsConfig({ pendulumAngle: deg })}
                               className={`flex-1 py-0.5 rounded text-[10px] cursor-pointer ${
-                                activePhysicsConfig.pendulumAngle === deg ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'
+                                activePhysicsConfig.pendulumAngle === deg ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'
                               }`}
                             >
                               {deg}°
@@ -2050,12 +2050,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'vertical_spring_pendulum' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ vSpringMode: 'single' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vSpringMode === 'single' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>1 hình đơn</button>
-                          <button onClick={() => setActivePhysicsConfig({ vSpringMode: 'three_states' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vSpringMode === 'three_states' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>3 trạng thái (l₀, O, x)</button>
+                          <button onClick={() => setActivePhysicsConfig({ vSpringMode: 'single' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vSpringMode === 'single' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>1 hình đơn</button>
+                          <button onClick={() => setActivePhysicsConfig({ vSpringMode: 'three_states' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vSpringMode === 'three_states' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>3 trạng thái (l₀, O, x)</button>
                         </div>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ vSpringMass: 'box' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vSpringMass === 'box' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Vật hộp</button>
-                          <button onClick={() => setActivePhysicsConfig({ vSpringMass: 'ball' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vSpringMass === 'ball' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Quả cầu</button>
+                          <button onClick={() => setActivePhysicsConfig({ vSpringMass: 'box' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vSpringMass === 'box' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Vật hộp</button>
+                          <button onClick={() => setActivePhysicsConfig({ vSpringMass: 'ball' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vSpringMass === 'ball' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Quả cầu</button>
                         </div>
                         {activePhysicsConfig.vSpringMode === 'single' && (
                           <label className="flex items-center justify-between cursor-pointer">
@@ -2073,7 +2073,7 @@ export const ShapesLibraryModal: React.FC = () => {
                             <button
                               key={p.id}
                               onClick={() => setActivePhysicsConfig({ hSpringPos: p.id })}
-                              className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.hSpringPos === p.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}
+                              className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.hSpringPos === p.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}
                             >
                               {p.label}
                             </button>
@@ -2089,12 +2089,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'inclined_spring_pendulum' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ iSpringDir: 'right' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.iSpringDir === 'right' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Dốc phải ◣</button>
-                          <button onClick={() => setActivePhysicsConfig({ iSpringDir: 'left' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.iSpringDir === 'left' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Dốc trái ◢</button>
+                          <button onClick={() => setActivePhysicsConfig({ iSpringDir: 'right' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.iSpringDir === 'right' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Dốc phải ◣</button>
+                          <button onClick={() => setActivePhysicsConfig({ iSpringDir: 'left' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.iSpringDir === 'left' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Dốc trái ◢</button>
                         </div>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ iSpringAnchor: 'top' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.iSpringAnchor === 'top' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Chốt ở đỉnh dốc</button>
-                          <button onClick={() => setActivePhysicsConfig({ iSpringAnchor: 'bottom' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.iSpringAnchor === 'bottom' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Chốt ở chân dốc</button>
+                          <button onClick={() => setActivePhysicsConfig({ iSpringAnchor: 'top' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.iSpringAnchor === 'top' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Chốt ở đỉnh dốc</button>
+                          <button onClick={() => setActivePhysicsConfig({ iSpringAnchor: 'bottom' })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.iSpringAnchor === 'bottom' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Chốt ở chân dốc</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.iSpringAngle} onChange={(e) => setActivePhysicsConfig({ iSpringAngle: e.target.checked })} className="accent-blue-500" /><span>Góc α</span></label>
@@ -2105,14 +2105,14 @@ export const ShapesLibraryModal: React.FC = () => {
 
                     {selected.id === 'dimension' && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">Nhãn kích thước</span>
+                        <span className="text-slate-500">Nhãn kích thước</span>
                         <input
                           type="text"
                           maxLength={6}
                           value={activePhysicsConfig.dimLabel}
                           onChange={(e) => setActivePhysicsConfig({ dimLabel: e.target.value })}
                           placeholder="d, l, h..."
-                          className="w-20 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none"
+                          className="w-20 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none"
                         />
                       </div>
                     )}
@@ -2120,12 +2120,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'mass_block' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ massStyle: 'block' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.massStyle === 'block' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Khối hộp</button>
-                          <button onClick={() => setActivePhysicsConfig({ massStyle: 'cart' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.massStyle === 'cart' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Xe lăn</button>
+                          <button onClick={() => setActivePhysicsConfig({ massStyle: 'block' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.massStyle === 'block' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Khối hộp</button>
+                          <button onClick={() => setActivePhysicsConfig({ massStyle: 'cart' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.massStyle === 'cart' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Xe lăn</button>
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.massCenterDot} onChange={(e) => setActivePhysicsConfig({ massCenterDot: e.target.checked })} className="accent-blue-500" /><span>Trọng tâm</span></label>
-                          <input type="text" maxLength={4} value={activePhysicsConfig.massLabel} onChange={(e) => setActivePhysicsConfig({ massLabel: e.target.value })} placeholder="m" className="w-14 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                          <input type="text" maxLength={4} value={activePhysicsConfig.massLabel} onChange={(e) => setActivePhysicsConfig({ massLabel: e.target.value })} placeholder="m" className="w-14 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none" />
                         </div>
                       </>
                     )}
@@ -2133,12 +2133,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'parabola' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ parabolaType: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.parabolaType === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ném ngang</button>
-                          <button onClick={() => setActivePhysicsConfig({ parabolaType: 'oblique' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.parabolaType === 'oblique' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ném xiên</button>
+                          <button onClick={() => setActivePhysicsConfig({ parabolaType: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.parabolaType === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ném ngang</button>
+                          <button onClick={() => setActivePhysicsConfig({ parabolaType: 'oblique' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.parabolaType === 'oblique' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ném xiên</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.parabolaV0} onChange={(e) => setActivePhysicsConfig({ parabolaV0: e.target.checked })} className="accent-blue-500" /><span>Vectơ v₀</span></label>
-                          <button onClick={() => setActivePhysicsConfig({ parabolaFlip: !activePhysicsConfig.parabolaFlip })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">⇄ Lật hướng</button>
+                          <button onClick={() => setActivePhysicsConfig({ parabolaFlip: !activePhysicsConfig.parabolaFlip })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⇄ Lật hướng</button>
                         </div>
                       </>
                     )}
@@ -2147,14 +2147,14 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'left', label: 'Trái' }, { id: 'center', label: 'Giữa' }, { id: 'right', label: 'Phải' }] as const).map((f) => (
-                            <button key={f.id} onClick={() => setActivePhysicsConfig({ leverFulcrum: f.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.leverFulcrum === f.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={f.id} onClick={() => setActivePhysicsConfig({ leverFulcrum: f.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.leverFulcrum === f.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               Tựa {f.label}
                             </button>
                           ))}
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {([-15, 0, 15] as const).map((deg) => (
-                            <button key={deg} onClick={() => setActivePhysicsConfig({ leverTilt: deg })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.leverTilt === deg ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={deg} onClick={() => setActivePhysicsConfig({ leverTilt: deg })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.leverTilt === deg ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {deg}°
                             </button>
                           ))}
@@ -2165,12 +2165,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'vessel' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ vesselType: 'beaker' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vesselType === 'beaker' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Bình trụ</button>
-                          <button onClick={() => setActivePhysicsConfig({ vesselType: 'u_tube' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vesselType === 'u_tube' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ống chữ U</button>
+                          <button onClick={() => setActivePhysicsConfig({ vesselType: 'beaker' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vesselType === 'beaker' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Bình trụ</button>
+                          <button onClick={() => setActivePhysicsConfig({ vesselType: 'u_tube' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.vesselType === 'u_tube' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ống chữ U</button>
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'low', label: 'Thấp' }, { id: 'mid', label: 'Vừa' }, { id: 'high', label: 'Cao' }] as const).map((lv) => (
-                            <button key={lv.id} onClick={() => setActivePhysicsConfig({ vesselLevel: lv.id })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vesselLevel === lv.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={lv.id} onClick={() => setActivePhysicsConfig({ vesselLevel: lv.id })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.vesselLevel === lv.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {lv.label}
                             </button>
                           ))}
@@ -2185,8 +2185,8 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'charge' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ chargeSign: 'pos' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.chargeSign === 'pos' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Dương (+)</button>
-                          <button onClick={() => setActivePhysicsConfig({ chargeSign: 'neg' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.chargeSign === 'neg' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Âm (−)</button>
+                          <button onClick={() => setActivePhysicsConfig({ chargeSign: 'pos' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.chargeSign === 'pos' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Dương (+)</button>
+                          <button onClick={() => setActivePhysicsConfig({ chargeSign: 'neg' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.chargeSign === 'neg' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Âm (−)</button>
                         </div>
                         <label className="flex items-center justify-between cursor-pointer">
                           <span>Hiện 8 tia đường sức</span>
@@ -2198,28 +2198,28 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'parallel_plates' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ platesOrient: 'vertical' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.platesOrient === 'vertical' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Bản đứng</button>
-                          <button onClick={() => setActivePhysicsConfig({ platesOrient: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.platesOrient === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Bản ngang</button>
+                          <button onClick={() => setActivePhysicsConfig({ platesOrient: 'vertical' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.platesOrient === 'vertical' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Bản đứng</button>
+                          <button onClick={() => setActivePhysicsConfig({ platesOrient: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.platesOrient === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Bản ngang</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.platesField} onChange={(e) => setActivePhysicsConfig({ platesField: e.target.checked })} className="accent-blue-500" /><span>Đường sức E</span></label>
-                          <button onClick={() => setActivePhysicsConfig({ platesFlip: !activePhysicsConfig.platesFlip })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">⇄ Đảo cực</button>
+                          <button onClick={() => setActivePhysicsConfig({ platesFlip: !activePhysicsConfig.platesFlip })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⇄ Đảo cực</button>
                         </div>
                       </>
                     )}
 
                     {selected.id === 'longitudinal_wave' && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">Số chu kỳ nén/dãn</span>
-                        <input type="number" min={2} max={6} value={activePhysicsConfig.longWaveZones} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ longWaveZones: Math.max(2, Math.min(6, v)) }); }} className="w-14 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none" />
+                        <span className="text-slate-500">Số chu kỳ nén/dãn</span>
+                        <input type="number" min={2} max={6} value={activePhysicsConfig.longWaveZones} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ longWaveZones: Math.max(2, Math.min(6, v)) }); }} className="w-14 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none" />
                       </div>
                     )}
 
                     {selected.id === 'interference_2src' && (
                       <div className="flex items-center justify-between gap-2">
                         <label className="flex items-center gap-1">
-                          <span className="text-slate-400">Số vòng</span>
-                          <input type="number" min={3} max={7} value={activePhysicsConfig.interfRings} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ interfRings: Math.max(3, Math.min(7, v)) }); }} className="w-12 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                          <span className="text-slate-500">Số vòng</span>
+                          <input type="number" min={3} max={7} value={activePhysicsConfig.interfRings} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ interfRings: Math.max(3, Math.min(7, v)) }); }} className="w-12 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none" />
                         </label>
                         <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.interfLabels} onChange={(e) => setActivePhysicsConfig({ interfLabels: e.target.checked })} className="accent-blue-500" /><span>Nhãn S₁, S₂</span></label>
                       </div>
@@ -2235,12 +2235,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'piston' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ pistonOrient: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pistonOrient === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Nằm ngang</button>
-                          <button onClick={() => setActivePhysicsConfig({ pistonOrient: 'vertical' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pistonOrient === 'vertical' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Thẳng đứng</button>
+                          <button onClick={() => setActivePhysicsConfig({ pistonOrient: 'horizontal' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pistonOrient === 'horizontal' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Nằm ngang</button>
+                          <button onClick={() => setActivePhysicsConfig({ pistonOrient: 'vertical' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.pistonOrient === 'vertical' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Thẳng đứng</button>
                         </div>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'low', label: 'Nén' }, { id: 'mid', label: 'Vừa' }, { id: 'high', label: 'Dãn' }] as const).map((lv) => (
-                            <button key={lv.id} onClick={() => setActivePhysicsConfig({ pistonPos: lv.id })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.pistonPos === lv.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={lv.id} onClick={() => setActivePhysicsConfig({ pistonPos: lv.id })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.pistonPos === lv.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {lv.label}
                             </button>
                           ))}
@@ -2255,12 +2255,12 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'magnet' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ magnetType: 'bar' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.magnetType === 'bar' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Nam châm thẳng</button>
-                          <button onClick={() => setActivePhysicsConfig({ magnetType: 'horseshoe' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.magnetType === 'horseshoe' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Chữ U</button>
+                          <button onClick={() => setActivePhysicsConfig({ magnetType: 'bar' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.magnetType === 'bar' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Nam châm thẳng</button>
+                          <button onClick={() => setActivePhysicsConfig({ magnetType: 'horseshoe' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.magnetType === 'horseshoe' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Chữ U</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.magnetField} onChange={(e) => setActivePhysicsConfig({ magnetField: e.target.checked })} className="accent-blue-500" /><span>Đường sức</span></label>
-                          <button onClick={() => setActivePhysicsConfig({ magnetFlip: !activePhysicsConfig.magnetFlip })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">⇄ Đảo N↔S</button>
+                          <button onClick={() => setActivePhysicsConfig({ magnetFlip: !activePhysicsConfig.magnetFlip })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">⇄ Đảo N↔S</button>
                         </div>
                       </>
                     )}
@@ -2268,8 +2268,8 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'coil_3d' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ coilType: 'solenoid' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.coilType === 'solenoid' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ống dây Solenoid</button>
-                          <button onClick={() => setActivePhysicsConfig({ coilType: 'loop' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.coilType === 'loop' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Vòng dây đơn</button>
+                          <button onClick={() => setActivePhysicsConfig({ coilType: 'solenoid' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.coilType === 'solenoid' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ống dây Solenoid</button>
+                          <button onClick={() => setActivePhysicsConfig({ coilType: 'loop' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.coilType === 'loop' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Vòng dây đơn</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.coilCurrent} onChange={(e) => setActivePhysicsConfig({ coilCurrent: e.target.checked })} className="accent-blue-500" /><span>Chiều dòng I</span></label>
@@ -2282,7 +2282,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'hyperbola', label: 'p–V' }, { id: 'exp_decay', label: 'Phóng xạ' }, { id: 'resonance', label: 'Cộng hưởng' }] as const).map((cv) => (
-                            <button key={cv.id} onClick={() => setActivePhysicsConfig({ curveType: cv.id })} className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.curveType === cv.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={cv.id} onClick={() => setActivePhysicsConfig({ curveType: cv.id })} className={`py-1 rounded text-[10px] cursor-pointer ${activePhysicsConfig.curveType === cv.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {cv.label}
                             </button>
                           ))}
@@ -2304,16 +2304,16 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'circular_motion' && (
                       <>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-400">Góc vật (°)</span>
-                          <input type="number" min={-180} max={180} value={activePhysicsConfig.circAngle} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ circAngle: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-600 text-right outline-none" />
+                          <span className="text-slate-500">Góc vật (°)</span>
+                          <input type="number" min={-180} max={180} value={activePhysicsConfig.circAngle} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ circAngle: v }); }} className="w-16 px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-right outline-none" />
                         </div>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ circClockwise: false })} className={`py-0.5 rounded cursor-pointer ${!activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Ngược KĐH</button>
-                          <button onClick={() => setActivePhysicsConfig({ circClockwise: true })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Cùng KĐH</button>
+                          <button onClick={() => setActivePhysicsConfig({ circClockwise: false })} className={`py-0.5 rounded cursor-pointer ${!activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Ngược KĐH</button>
+                          <button onClick={() => setActivePhysicsConfig({ circClockwise: true })} className={`py-0.5 rounded cursor-pointer ${activePhysicsConfig.circClockwise ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Cùng KĐH</button>
                         </div>
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={activePhysicsConfig.circShowRadius} onChange={(e) => setActivePhysicsConfig({ circShowRadius: e.target.checked })} className="accent-blue-500" /><span>Bán kính R</span></label>
-                          <button onClick={() => setActivePhysicsConfig({ circCenterLabel: activePhysicsConfig.circCenterLabel === 'aht' ? 'Fht' : 'aht' })} className="px-2 py-0.5 rounded bg-slate-700 cursor-pointer">
+                          <button onClick={() => setActivePhysicsConfig({ circCenterLabel: activePhysicsConfig.circCenterLabel === 'aht' ? 'Fht' : 'aht' })} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                             Nhãn: {activePhysicsConfig.circCenterLabel === 'aht' ? 'aht' : 'Fht'}
                           </button>
                         </div>
@@ -2323,8 +2323,8 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'energy_bar' && (
                       <div className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400">Động năng Wđ (%)</span>
-                          <span className="font-semibold text-blue-300">{activePhysicsConfig.energyKeRatio}%</span>
+                          <span className="text-slate-500">Động năng Wđ (%)</span>
+                          <span className="font-semibold text-blue-700">{activePhysicsConfig.energyKeRatio}%</span>
                         </div>
                         <input
                           type="range"
@@ -2335,7 +2335,7 @@ export const ShapesLibraryModal: React.FC = () => {
                           onChange={(e) => setActivePhysicsConfig({ energyKeRatio: Number(e.target.value) })}
                           className="w-full accent-blue-500 cursor-pointer"
                         />
-                        <div className="text-[10px] text-slate-400 flex justify-between">
+                        <div className="text-[10px] text-slate-500 flex justify-between">
                           <span>Wt = {100 - activePhysicsConfig.energyKeRatio}%</span>
                           <span>W = 100%</span>
                         </div>
@@ -2345,8 +2345,8 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'electric_dipole' && (
                       <>
                         <div className="grid grid-cols-2 gap-1">
-                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'opposite' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'opposite' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Trái dấu (+ / −)</button>
-                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'same' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'same' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>Cùng dấu (+ / +)</button>
+                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'opposite' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'opposite' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Trái dấu (+ / −)</button>
+                          <button onClick={() => setActivePhysicsConfig({ dipoleMode: 'same' })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.dipoleMode === 'same' ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>Cùng dấu (+ / +)</button>
                         </div>
                         <label className="flex items-center justify-between cursor-pointer">
                           <span>Đường đẳng thế (nét đứt)</span>
@@ -2357,12 +2357,12 @@ export const ShapesLibraryModal: React.FC = () => {
 
                     {selected.id === 'straight_wire_b' && (
                       <div className="flex items-center justify-between gap-2">
-                        <button onClick={() => setActivePhysicsConfig({ wireDirUp: !activePhysicsConfig.wireDirUp })} className="px-2 py-1 rounded bg-slate-700 cursor-pointer">
+                        <button onClick={() => setActivePhysicsConfig({ wireDirUp: !activePhysicsConfig.wireDirUp })} className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer">
                           Chiều I: {activePhysicsConfig.wireDirUp ? '↑ Lên' : '↓ Xuống'}
                         </button>
                         <label className="flex items-center gap-1">
-                          <span className="text-slate-400">Số vòng</span>
-                          <input type="number" min={1} max={3} value={activePhysicsConfig.wireRings} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ wireRings: Math.max(1, Math.min(3, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-slate-900 border border-slate-600 text-center outline-none" />
+                          <span className="text-slate-500">Số vòng</span>
+                          <input type="number" min={1} max={3} value={activePhysicsConfig.wireRings} onChange={(e) => { const v = parseInt(e.target.value, 10); if (!Number.isNaN(v)) setActivePhysicsConfig({ wireRings: Math.max(1, Math.min(3, v)) }); }} className="w-10 px-1 py-0.5 rounded bg-white border border-slate-300 text-slate-800 text-center outline-none" />
                         </label>
                       </div>
                     )}
@@ -2378,7 +2378,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       <>
                         <div className="grid grid-cols-3 gap-1">
                           {([{ id: 'sm', label: '4 hạt' }, { id: 'md', label: '7 hạt' }, { id: 'lg', label: '13 hạt' }] as const).map((sz) => (
-                            <button key={sz.id} onClick={() => setActivePhysicsConfig({ nucleusSize: sz.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.nucleusSize === sz.id ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
+                            <button key={sz.id} onClick={() => setActivePhysicsConfig({ nucleusSize: sz.id })} className={`py-1 rounded cursor-pointer ${activePhysicsConfig.nucleusSize === sz.id ? 'bg-blue-600 text-white' : 'bg-slate-200/70 text-slate-700'}`}>
                               {sz.label}
                             </button>
                           ))}
@@ -2393,7 +2393,7 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'stick_figure' && (
                       <button
                         onClick={() => setActivePhysicsConfig({ stickFlip: !activePhysicsConfig.stickFlip })}
-                        className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                        className="w-full py-1.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
                       >
                         ⇄ Quay hướng: {activePhysicsConfig.stickFlip ? 'Sang trái' : 'Sang phải'}
                       </button>
@@ -2403,7 +2403,7 @@ export const ShapesLibraryModal: React.FC = () => {
                       <div className="space-y-2">
                         <button
                           onClick={() => setActivePhysicsConfig({ vehicleFlip: !activePhysicsConfig.vehicleFlip })}
-                          className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                          className="w-full py-1.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
                         >
                           ⇄ Quay hướng: {activePhysicsConfig.vehicleFlip ? 'Sang trái' : 'Sang phải'}
                         </button>
@@ -2422,7 +2422,7 @@ export const ShapesLibraryModal: React.FC = () => {
                     {selected.id === 'scenery' && (
                       <button
                         onClick={() => setActivePhysicsConfig({ sceneryFlip: !activePhysicsConfig.sceneryFlip })}
-                        className="w-full py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                        className="w-full py-1.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
                       >
                         ⇄ Quay hướng: {activePhysicsConfig.sceneryFlip ? 'Sang trái' : 'Sang phải'}
                       </button>
@@ -2433,7 +2433,7 @@ export const ShapesLibraryModal: React.FC = () => {
             </div>
 
             {/* Footer Action Button */}
-            <div className="p-3.5 border-t border-slate-700/80 bg-slate-800/60 shrink-0">
+            <div className="p-3.5 border-t border-slate-200 bg-slate-50 shrink-0">
               <button
                 onClick={() => applyItemAndClose()}
                 className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"

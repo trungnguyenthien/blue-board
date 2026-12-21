@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Columns2, Rows2, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { Columns2, Rows2, FolderOpen, Plus, Trash2, HelpCircle } from 'lucide-react';
 import { useBoardStore, type ViewType } from './store/useBoardStore';
 import { PaneHeader } from './components/layout/PaneHeader';
 import { TopDrawToolbar } from './components/layout/TopDrawToolbar';
 import { MathEditorModal } from './components/layout/MathEditorModal';
 import { ShapesLibraryModal } from './components/layout/ShapesLibraryModal';
+import { HelpModal } from './components/layout/HelpModal';
 import { NotePanel } from './components/note/NotePanel';
 import { PdfPanel } from './components/pdf/PdfPanel';
 import { CameraPanel } from './components/camera/CameraPanel';
@@ -55,6 +56,7 @@ export function App() {
   } = useBoardStore();
 
   const [showSessions, setShowSessions] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [leftPaneSize, setLeftPaneSize] = useState<number>(() => getSavedPaneSize());
 
   // ArrowLeft / ArrowRight to step through preset ratios
@@ -84,6 +86,20 @@ export function App() {
   useEffect(() => {
     initSession();
   }, [initSession]);
+
+  // '?' key toggles Help modal
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowHelp((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Esc key exits spotlight mode
   useEffect(() => {
@@ -186,8 +202,15 @@ export function App() {
         {/* Shared Drawing Toolbar at Top */}
         <TopDrawToolbar />
 
-        {/* Layout Direction Toggle */}
+        {/* Layout Direction Toggle & Help */}
         <div className="flex items-center gap-1.5 text-xs">
+          <button
+            onClick={() => setShowHelp(true)}
+            className="p-1.5 rounded-md bg-slate-800 text-sky-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+            title="Hướng dẫn sử dụng & Phím tắt (?)"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
           <button
             onClick={toggleDirection}
             className="p-1.5 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer"
@@ -264,6 +287,7 @@ export function App() {
       </main>
       <MathEditorModal />
       <ShapesLibraryModal />
+      <HelpModal open={showHelp} onClose={() => setShowHelp(false)} />
     </div>
   );
 }
